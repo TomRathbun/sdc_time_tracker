@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
 from io import BytesIO
-from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -17,16 +16,11 @@ from openpyxl.worksheet.worksheet import Worksheet
 from sqlalchemy.orm import Session
 
 from app.services.time_calc import get_target_hours
-from app.config import BASE_DIR
 from app.models import (
     Employee, TimeEntry, OffsiteEntry, PhoneSupportEntry, AfterHoursEntry, DailySummary,
     EntryType, LeaveType, LeaveRequest, LeaveStatus, Role, TempoWeekly,
 )
 
-# Reference template (user may slim sheets; we generate a lean workbook)
-TEMPLATE_FILENAME = (
-    "2025-Q3 In Country - Weekly Time Record Worksheet Validation Template.xlsx"
-)
 
 
 def _monday(d: date) -> date:
@@ -802,6 +796,3 @@ def build_fosc_quarterly_workbook(db: Session, year: int, quarter: int) -> Bytes
     wb.save(buf)
     buf.seek(0)
     return buf
-
-def template_path() -> Path:
-    return BASE_DIR / TEMPLATE_FILENAME

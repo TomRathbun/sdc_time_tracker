@@ -457,13 +457,14 @@ def _checkout_preview_payload(db: Session, emp_id: int, checkout_time: datetime 
     }
 
 
-@router.get("/checkout-preview/{employee_id}")
+@router.post("/checkout-preview")
 async def checkout_preview(
-    employee_id: int,
-    time: str = "",
+    employee_id: int = Form(...),
+    pin: str = Form(...),
+    time: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    """Preview quick-checkout time and FOSC hours (no PIN required).
+    """Preview quick-checkout time and FOSC hours after a PIN check.
 
     Optional `time` (HH:MM) previews an adjusted punch inside the no-reason window.
     """
@@ -471,8 +472,9 @@ async def checkout_preview(
         Employee.id == employee_id,
         Employee.is_active == True,
     ).first()
-    if not emp:
-        return JSONResponse({"ok": False, "error": "Employee not found."}, status_code=404)
+    denied = _pin_denied(emp, pin)
+    if denied:
+        return denied
     override = None
     if (time or "").strip():
         now = datetime.now()

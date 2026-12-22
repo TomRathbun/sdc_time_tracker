@@ -1282,9 +1282,20 @@
         document.getElementById('preview-beod-result').classList.add('hidden');
         document.getElementById('preview-beod-wrap').style.display = 'none';
 
-        var url = '/api/checkout-preview/' + empId;
-        if (hhmm) url += '?time=' + encodeURIComponent(hhmm);
-        fetch(url)
+        var pinEl = document.getElementById('modal-pin');
+        var pin = pinEl ? pinEl.value : '';
+        if (!pin || pin.length < 4) {
+            document.getElementById('preview-checkout-time').textContent = '…';
+            document.getElementById('preview-fosc').textContent = 'Enter PIN to preview hours';
+            document.getElementById('preview-detail').textContent = '';
+            document.getElementById('preview-beod-wrap').style.display = 'none';
+            return;
+        }
+        var formData = new FormData();
+        formData.append('employee_id', empId);
+        formData.append('pin', pin);
+        if (hhmm) formData.append('time', hhmm);
+        fetch('/api/checkout-preview', { method: 'POST', body: formData })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (req !== _previewReq) return;
@@ -1433,6 +1444,9 @@
 
                     if (data.valid) {
                         btn.disabled = false;
+                        if (currentAction === 'checkout' || currentAction === 'recheckout') {
+                            loadCheckoutPreview(currentEmployeeId, _adjustDirty ? fmtHM(displayedQuickTime()) : '');
+                        }
                         if (currentAction === 'checkin') {
                             btn.className = 'w-full font-semibold py-3 rounded-xl shadow-lg transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 text-white bg-gradient-to-r from-success-600 to-success-500 hover:from-success-500 hover:to-success-400 shadow-success-500/25';
                             btnText.textContent = currentLastPunch ? 'Return' : 'Check In';
