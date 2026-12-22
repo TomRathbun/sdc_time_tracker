@@ -1,16 +1,28 @@
 """Main FastAPI application."""
 
+import sys
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+
+# Hosted runtimes may import this file as the entrypoint. Keep the repo root
+# on sys.path so `app.*` imports resolve even when cwd is the app package.
+_ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 from app.config import APP_NAME, APP_VERSION, BASE_DIR
 from app.database import init_db
 from app.routes import auth, dashboard, time_entry, leave, admin, reports, quick_action, suggestions, inbox, changes
 
 STATIC_DIR = BASE_DIR / "app" / "static"
-STATIC_DIR.joinpath("css").mkdir(parents=True, exist_ok=True)
-STATIC_DIR.joinpath("js").mkdir(parents=True, exist_ok=True)
+for _static_subdir in ("css", "js"):
+    try:
+        STATIC_DIR.joinpath(_static_subdir).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
 

@@ -9,15 +9,47 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Hosted demo: fictional roster, no outbound mail, HTTP behind the platform proxy.
 DEMO_MODE = True
 
-# Database — SQLite file next to the app. Override with STT_DATABASE_PATH.
-_db_path = Path(os.environ.get("STT_DATABASE_PATH", str(BASE_DIR / "sdc_time.db")))
-DATABASE_PATH = _db_path if _db_path.is_absolute() else (BASE_DIR / _db_path)
+
+def _dir_is_writable(folder: Path) -> bool:
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        probe = folder / ".stt_write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _runtime_data_dir() -> Path:
+    """Use the app folder when it is writable; otherwise fall back to /tmp.
+
+    Hosted deploys often mount the source tree read-only, and SQLite cannot
+    start unless the database file can be created.
+    """
+    configured = (os.environ.get("STT_DATA_DIR") or "").strip()
+    candidates = []
+    if configured:
+        candidates.append(Path(configured))
+    candidates.append(BASE_DIR)
+    candidates.append(Path("/tmp/sdc-time-tracker"))
+    for folder in candidates:
+        if _dir_is_writable(folder):
+            return folder
+    return Path("/tmp")
+
+
+DATA_DIR = _runtime_data_dir()
+
+# Database — SQLite file in the writable data directory. Override with STT_DATABASE_PATH.
+_db_path = Path(os.environ.get("STT_DATABASE_PATH", str(DATA_DIR / "sdc_time.db")))
+DATABASE_PATH = _db_path if _db_path.is_absolute() else (DATA_DIR / _db_path)
 DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
 
 # Session / Auth
 # Prefer STT_SECRET_KEY. Otherwise create a key at runtime and persist it next
 # to the SQLite database so shipped files never contain a reusable secret.
-_SESSION_SECRET_PATH = BASE_DIR / ".stt_session_secret"
+_SESSION_SECRET_PATH = DATABASE_PATH.parent / ".stt_session_secret"
 
 
 def _load_or_create_secret_key() -> str:
@@ -45,7 +77,7 @@ SESSION_COOKIE_NAME = "stt_session"
 SESSION_MAX_AGE = 8 * 60 * 60  # 8 hours
 
 # Upload directory for doctor's notes
-UPLOAD_DIR = BASE_DIR / "uploads"
+UPLOAD_DIR = DATA_DIR / "uploads"
 try:
     UPLOAD_DIR.mkdir(exist_ok=True)
 except OSError:
