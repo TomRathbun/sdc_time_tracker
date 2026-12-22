@@ -571,10 +571,10 @@ def send_reconciliation(db: Session, through: date, weeks: int, *, show_all_pto:
         "One sheet per week, with FOSC, BEOD, and PTO."
     )
     subject = f"SDC weekly time record — {span}"
+    if not EMAIL_ENABLED:
+        return False, "Email is disabled on this demo. No messages are sent."
     if not _managers(db):
         return False, "No manager has an email address."
-    if not EMAIL_ENABLED:
-        return False, "SMTP is not configured."
     if not _deliver(db, subject, html, text, [(filename, book.getvalue())], kind="reports"):
         return False, "The email was not sent. A manager needs an email address, and SMTP has to be on."
     return True, f"Sent the Excel workbook for {count} week(s), {span}, to the managers."
@@ -598,10 +598,10 @@ def send_quarter_report(db: Session, year: int, quarter: int) -> tuple[bool, str
     )
     text = f"SDC quarterly totals Q{quarter} {year}. The Excel file {filename} is attached."
     subject = f"SDC quarterly totals — Q{quarter} {year}"
+    if not EMAIL_ENABLED:
+        return False, "Email is disabled on this demo. No messages are sent."
     if not _managers(db):
         return False, "No manager has an email address."
-    if not EMAIL_ENABLED:
-        return False, "SMTP is not configured."
     if not _deliver(db, subject, html, text, [(filename, book.getvalue())], kind="reports"):
         return False, "The email was not sent. A manager needs an email address, and SMTP has to be on."
     return True, f"Sent the Q{quarter} {year} totals to the managers."

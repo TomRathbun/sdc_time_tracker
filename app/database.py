@@ -47,9 +47,9 @@ def init_db():
 def _run_migrations():
     """Lightweight schema migrations for new columns / tables."""
     import sqlite3
-    from app.config import BASE_DIR, DEFAULT_VACATION_DAYS_PER_YEAR, DEFAULT_SICK_DAYS_PER_YEAR
+    from app.config import DATABASE_PATH, DEFAULT_VACATION_DAYS_PER_YEAR, DEFAULT_SICK_DAYS_PER_YEAR
 
-    db_path = BASE_DIR / "sdc_time.db"
+    db_path = DATABASE_PATH
     if not db_path.exists():
         return
 

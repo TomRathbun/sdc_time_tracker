@@ -5,17 +5,25 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Database
-DATABASE_URL = f"sqlite:///{BASE_DIR / 'sdc_time.db'}"
+# Hosted demo: fictional roster, no outbound mail, HTTP behind the platform proxy.
+DEMO_MODE = True
+
+# Database — SQLite file next to the app. Override with STT_DATABASE_PATH.
+_db_path = Path(os.environ.get("STT_DATABASE_PATH", str(BASE_DIR / "sdc_time.db")))
+DATABASE_PATH = _db_path if _db_path.is_absolute() else (BASE_DIR / _db_path)
+DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
 
 # Session / Auth
-SECRET_KEY = os.environ.get("STT_SECRET_KEY", "sdc-time-tracker-secret-key-change-in-production")
+SECRET_KEY = os.environ.get("STT_SECRET_KEY", "sdc-time-tracker-demo-secret-key")
 SESSION_COOKIE_NAME = "stt_session"
 SESSION_MAX_AGE = 8 * 60 * 60  # 8 hours
 
 # Upload directory for doctor's notes
 UPLOAD_DIR = BASE_DIR / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+try:
+    UPLOAD_DIR.mkdir(exist_ok=True)
+except OSError:
+    pass
 
 # Schedule rules
 WEEKDAY_HOURS = {
@@ -44,18 +52,22 @@ BEOD_MINIMUM_HOURS = 5.0
 
 # Application info
 APP_NAME = "SDC Time Tracker"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.0-demo"
 
-# SMTP email settings (set via environment variables)
-SMTP_HOST = os.environ.get("SMTP_HOST", "")
-SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
-SMTP_USER = os.environ.get("SMTP_USER", "")
-SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
-SMTP_FROM = os.environ.get("SMTP_FROM", "sdc-timetracker@lockheedmartin.com")
-SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "true").lower() == "true"
-EMAIL_ENABLED = bool(SMTP_HOST)
+# SMTP is fully disabled on this demo branch, even if SMTP_* env vars are set.
+SMTP_HOST = ""
+SMTP_PORT = 587
+SMTP_USER = ""
+SMTP_PASSWORD = ""
+SMTP_FROM = "noreply@example.invalid"
+SMTP_USE_TLS = False
+EMAIL_ENABLED = False
 
-# Inbox read uses the same Gmail account. IMAP must be on in Gmail settings.
-IMAP_HOST = os.environ.get("IMAP_HOST", "imap.gmail.com")
-IMAP_PORT = int(os.environ.get("IMAP_PORT", "993"))
-IMAP_ENABLED = os.environ.get("IMAP_ENABLED", "true").lower() == "true" and bool(SMTP_USER and SMTP_PASSWORD)
+# Inbox read stays off with SMTP.
+IMAP_HOST = ""
+IMAP_PORT = 993
+IMAP_ENABLED = False
+
+# Bind address for hosted / local HTTP. Grok Build injects PORT.
+HOST = os.environ.get("HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", "8888"))

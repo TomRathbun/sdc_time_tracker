@@ -234,7 +234,8 @@ async def innovations_page(request: Request):
     """Show all innovations."""
     import os
     import json
-    json_path = os.path.join("app", "static", "lockheed_weapons.json")
+    from app.config import BASE_DIR
+    json_path = str(BASE_DIR / "app" / "static" / "lockheed_weapons.json")
     weapons = []
     if os.path.exists(json_path):
         try:
@@ -323,7 +324,8 @@ def _get_random_weapon():
     import os
     import json
     import random
-    json_path = os.path.join("app", "static", "lockheed_weapons.json")
+    from app.config import BASE_DIR
+    json_path = str(BASE_DIR / "app" / "static" / "lockheed_weapons.json")
     if os.path.exists(json_path):
         try:
             with open(json_path, "r", encoding="utf-8") as f:

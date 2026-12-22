@@ -421,7 +421,7 @@ def send_feature_mail(
     if not roles:
         return 0, 0, "Select who should receive it."
     if not EMAIL_ENABLED:
-        return 0, 0, "SMTP is not set. Restart from start-sdc.ps1."
+        return 0, 0, "Email is disabled on this demo. No messages are sent."
 
     role_values = [Role(name) for name in roles]
     people = (

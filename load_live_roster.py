@@ -1,16 +1,16 @@
-"""Apply the go-live roster to an existing database.
+"""Apply the demo roster to an existing database.
 
-Use this on a server that already has demo users. A brand-new empty database
-is seeded automatically on first app start from app/live_roster.py.
+Use this when a local database still has leftover names. A brand-new empty
+database is seeded automatically on first app start from app/live_roster.py.
 
-  uv run python load_live_roster.py
+  python load_live_roster.py
 """
 
 from __future__ import annotations
 
 from app.auth import hash_pin
 from app.database import SessionLocal
-from app.live_roster import INITIAL_PIN, LIVE_ROSTER
+from app.live_roster import INITIAL_PIN, LIVE_ROSTER, PIN_NEEDS_RESET
 from app.models import AuditLog, Employee
 
 
@@ -36,7 +36,7 @@ def main() -> None:
                 existing.role = role
                 existing.is_active = True
                 existing.pin_hash = pin_hash
-                existing.pin_needs_reset = True
+                existing.pin_needs_reset = PIN_NEEDS_RESET
                 updated += 1
                 continue
             emp = Employee(
@@ -44,7 +44,7 @@ def main() -> None:
                 pin_hash=pin_hash,
                 role=role,
                 is_active=True,
-                pin_needs_reset=True,
+                pin_needs_reset=PIN_NEEDS_RESET,
             )
             db.add(emp)
             created += 1
@@ -68,7 +68,7 @@ def main() -> None:
     print(f"Created {created}  Updated {updated}  Deactivated {len(deactivated)}  Audit cleared {n_audit}")
     if deactivated:
         print("Deactivated:", ", ".join(deactivated))
-    print(f"All live accounts use PIN {INITIAL_PIN} and must change it on first login.")
+    print(f"All demo accounts use PIN {INITIAL_PIN}.")
 
 
 if __name__ == "__main__":

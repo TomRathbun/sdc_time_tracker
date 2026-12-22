@@ -198,51 +198,18 @@ def _send_email(to_email: str, subject: str, html_body: str, text_body: str = ""
     if not to_email:
         return False
 
+    if not EMAIL_ENABLED:
+        logger.info("Email skipped (SMTP disabled on this demo): %s → %s", to_email, subject)
+        if errors is not None:
+            errors.append("Email is disabled on this demo. No messages are sent.")
+        return False
+
     # Get format setting
     db = SessionLocal()
     try:
         fmt = get_setting(db, "email_format").lower()
     finally:
         db.close()
-
-    if not EMAIL_ENABLED:
-        # Dev mode: save email as HTML file for preview
-        from datetime import datetime as dt
-        os.makedirs("dev_emails", exist_ok=True)
-        
-        # In dev mode, we convert CID images to file:// URIs for local previewing
-        dev_html = html_body
-        if images:
-            for cid, path in images:
-                if os.path.exists(path):
-                    # Use absolute file:// path for local preview instead of massive data URIs
-                    abs_path = os.path.abspath(path).replace('\\', '/')
-                    file_uri = f"file:///{abs_path}"
-                    dev_html = dev_html.replace(f"cid:{cid}", file_uri)
-
-        safe_subject = "".join(c if c.isalnum() or c in " -_" else "" for c in subject)
-        filename = f"dev_emails/{dt.now().strftime('%H%M%S')}_{safe_subject[:40]}.html"
-        
-        wrapper = f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>{subject}</title>
-<style>body{{background:#1e293b;padding:40px;margin:0;font-family:sans-serif;}}
-.meta{{max-width:600px;margin:0 auto 16px;color:#94a3b8;font-family:monospace;font-size:13px;background:rgba(0,0,0,0.2);padding:12px;border-radius:8px;}}
-.format-tag{{display:inline-block;padding:2px 6px;border-radius:4px;background:#334155;color:white;font-size:10px;margin-bottom:8px;}}
-pre{{background:#0f172a;color:#cbd5e1;padding:20px;border-radius:12px;white-space:pre-wrap;border:1px solid #1e293b;}}
-</style></head><body>
-<div class="meta">
-  <div class="format-tag">DEV PREVIEW</div><br>
-  <strong>To:</strong> {to_email}<br>
-  <strong>Subject:</strong> {subject}<br>
-  <strong>Setting:</strong> email_format={fmt}
-</div>
-{"<pre>" + text_body + "</pre>" if fmt == 'text' else dev_html}
-</body></html>"""
-
-        with open(filename, "w", encoding="utf-8") as f:
-            f.write(wrapper)
-        logger.info(f"📧 Email saved (dev mode): {filename}  →  {to_email}: {subject}")
-        return True
 
     try:
         # Related container (for CID images)
@@ -332,7 +299,7 @@ def send_test_email(to_email: str, person_name: str) -> tuple[bool, str]:
     if "@" not in to_email:
         return False, "Enter an email address first."
     if not EMAIL_ENABLED:
-        return False, "SMTP is not set. Restart from start-sdc.ps1 so the Gmail settings load."
+        return False, "Email is disabled on this demo. No messages are sent."
     name = (person_name or "there").strip() or "there"
     subject = f"{APP_NAME} test email"
     text = (
@@ -548,6 +515,8 @@ def queue_checkin_email(name: str, email: str, checkin_time: datetime,
                         checkout_time: datetime, upcoming_leave: list = None,
                         notice: dict = None):
     """Send the check-in note without touching the request's database session."""
+    if not EMAIL_ENABLED:
+        return
     person = _MailPerson(name or "", (email or "").strip())
     if not person.email:
         return

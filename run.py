@@ -1,44 +1,69 @@
-"""Entry point — run with: uv run python run.py [--ssl | --no-ssl]"""
+"""Entry point — HTTP server for local runs and Grok Build hosting.
+
+  python run.py
+  python run.py --no-ssl
+  PORT=8080 python run.py
+
+The hosted demo always speaks HTTP. TLS is left to the platform proxy.
+"""
 
 import argparse
 import os
-import uvicorn
+import sys
+from pathlib import Path
 
-if __name__ == "__main__":
+ROOT = Path(__file__).resolve().parent
+os.chdir(ROOT)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+
+def main() -> None:
     parser = argparse.ArgumentParser(description="SDC Time Tracker server")
     parser.add_argument(
-        "--ssl", dest="ssl", action="store_true", default=None,
-        help="Force HTTPS (requires certs in certs/)",
+        "--ssl", dest="ssl", action="store_true", default=False,
+        help="Force HTTPS (requires certs in certs/). Off by default for hosting.",
     )
     parser.add_argument(
         "--no-ssl", dest="ssl", action="store_false",
-        help="Force HTTP (no SSL)",
+        help="Force HTTP (no SSL). This is the default.",
+    )
+    parser.add_argument(
+        "--reload", dest="reload", action="store_true", default=False,
+        help="Reload on code changes (local development only).",
     )
     args = parser.parse_args()
 
-    ssl_keyfile = "certs/key.pem"
-    ssl_certfile = "certs/cert.pem"
-    certs_exist = os.path.exists(ssl_certfile) and os.path.exists(ssl_keyfile)
+    from app.config import HOST, PORT
 
-    # Determine SSL mode: flag wins, otherwise auto-detect from certs
-    use_ssl = args.ssl if args.ssl is not None else certs_exist
+    host = os.environ.get("HOST", HOST)
+    port = int(os.environ.get("PORT", str(PORT)))
 
     kwargs = {
         "app": "app.main:app",
-        "host": "0.0.0.0",
-        "port": 8888,
-        "reload": True,
+        "host": host,
+        "port": port,
+        "reload": args.reload,
+        "proxy_headers": True,
+        "forwarded_allow_ips": "*",
     }
 
-    if use_ssl:
-        if not certs_exist:
-            print("❌ SSL requested but certs not found!")
-            print("   Run 'uv run python gen_cert.py' to generate them.")
-            exit(1)
+    if args.ssl:
+        ssl_keyfile = str(ROOT / "certs" / "key.pem")
+        ssl_certfile = str(ROOT / "certs" / "cert.pem")
+        if not (os.path.exists(ssl_certfile) and os.path.exists(ssl_keyfile)):
+            print("SSL requested but certs not found.")
+            print("Run 'python gen_cert.py' to generate them.")
+            raise SystemExit(1)
         kwargs["ssl_keyfile"] = ssl_keyfile
         kwargs["ssl_certfile"] = ssl_certfile
-        print("🔒 Starting HTTPS server on https://0.0.0.0:8888")
+        print(f"Starting HTTPS server on https://{host}:{port}")
     else:
-        print("🌐 Starting HTTP server on http://0.0.0.0:8888")
+        print(f"Starting HTTP server on http://{host}:{port}")
 
+    import uvicorn
     uvicorn.run(**kwargs)
+
+
+if __name__ == "__main__":
+    main()

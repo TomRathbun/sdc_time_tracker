@@ -40,7 +40,7 @@ async def admin_page(request: Request, db: Session = Depends(get_db)):
     if not employee or employee.role not in (Role.manager, Role.supervisor):
         return RedirectResponse(url="/login", status_code=303)
 
-    employees = db.query(Employee).order_by(Employee.name).all()
+    employees = db.query(Employee).filter(Employee.is_active == True).order_by(Employee.name).all()  # noqa: E712
     authorizations = db.query(RemoteAuthorization).filter(
         RemoteAuthorization.date >= date.today(),
     ).order_by(RemoteAuthorization.date).all()
