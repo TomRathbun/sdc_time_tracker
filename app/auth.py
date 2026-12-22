@@ -1,6 +1,8 @@
 """PIN authentication and session management."""
 
 from datetime import datetime
+from threading import Lock
+from time import time
 from typing import Optional
 
 from fastapi import Request, HTTPException
@@ -14,6 +16,14 @@ from app.models import Employee
 
 
 serializer = URLSafeTimedSerializer(SECRET_KEY)
+
+# Four-digit PINs are easy to guess, so failed checks lock that account briefly.
+PIN_MAX_FAILURES = 5
+PIN_LOCK_SECONDS = 15 * 60
+_pin_failures: dict[int, list[float]] = {}
+_pin_lock = Lock()
+PIN_LOCKED_MESSAGE = "Too many PIN attempts. Try again later."
+PIN_INVALID_MESSAGE = "Invalid PIN."
 
 
 def is_valid_pin(pin: str) -> bool:
@@ -29,6 +39,45 @@ def hash_pin(pin: str) -> str:
 def verify_pin(pin: str, pin_hash: str) -> bool:
     """Verify a PIN against its hash."""
     return pbkdf2_sha256.verify(pin, pin_hash)
+
+
+def _prune_pin_failures(employee_id: int, now: float) -> list[float]:
+    stamps = [stamp for stamp in _pin_failures.get(employee_id, []) if now - stamp < PIN_LOCK_SECONDS]
+    if stamps:
+        _pin_failures[employee_id] = stamps
+    else:
+        _pin_failures.pop(employee_id, None)
+    return stamps
+
+
+def pin_is_locked(employee_id: int) -> bool:
+    """True when this account has too many recent failed PIN checks."""
+    now = time()
+    with _pin_lock:
+        return len(_prune_pin_failures(employee_id, now)) >= PIN_MAX_FAILURES
+
+
+def check_pin_attempt(employee: Optional[Employee], pin: str) -> Optional[str]:
+    """Validate a PIN for one employee.
+
+    Returns None on success, otherwise a short error message. Failed checks
+    count toward a temporary lock on that account.
+    """
+    if employee is None:
+        return PIN_INVALID_MESSAGE
+    if pin_is_locked(employee.id):
+        return PIN_LOCKED_MESSAGE
+    if not verify_pin(pin, employee.pin_hash):
+        now = time()
+        with _pin_lock:
+            stamps = _prune_pin_failures(employee.id, now)
+            stamps.append(now)
+            _pin_failures[employee.id] = stamps
+            locked = len(stamps) >= PIN_MAX_FAILURES
+        return PIN_LOCKED_MESSAGE if locked else PIN_INVALID_MESSAGE
+    with _pin_lock:
+        _pin_failures.pop(employee.id, None)
+    return None
 
 
 def create_session_token(employee_id: int) -> str:

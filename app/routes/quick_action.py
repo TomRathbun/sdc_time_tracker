@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.auth import verify_pin
+from app.auth import PIN_LOCKED_MESSAGE, check_pin_attempt
 from app.config import BEOD_MINIMUM_HOURS, PAST_DAY_MAX_LOOKBACK_DAYS
 from app.models import Employee, TimeEntry, EntryType, LocationType, OffsiteEntry, PhoneSupportEntry, AfterHoursEntry, DailySummary
 from app.services.time_calc import (
@@ -36,6 +36,15 @@ from app.services.settings import get_bool_setting
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
+
+
+def _pin_denied(emp, pin: str):
+    """Return a JSON error when the PIN check fails or the account is locked."""
+    error = check_pin_attempt(emp, pin)
+    if not error:
+        return None
+    status = 429 if error == PIN_LOCKED_MESSAGE else 401
+    return JSONResponse({"ok": False, "error": error}, status_code=status)
 
 
 def round_down_5(dt: datetime) -> datetime:
@@ -136,8 +145,9 @@ async def quick_fix_checkin(
         Employee.id == employee_id,
         Employee.is_active == True,
     ).first()
-    if not emp or not verify_pin(pin, emp.pin_hash):
-        return JSONResponse({"ok": False, "error": "Invalid PIN."}, status_code=401)
+    denied = _pin_denied(emp, pin)
+    if denied:
+        return denied
 
     now = datetime.now()
     today = date.today()
@@ -228,11 +238,9 @@ async def quick_checkin(
         Employee.is_active == True,
     ).first()
 
-    if not emp or not verify_pin(pin, emp.pin_hash):
-        return JSONResponse(
-            {"ok": False, "error": "Invalid PIN."},
-            status_code=401,
-        )
+    denied = _pin_denied(emp, pin)
+    if denied:
+        return denied
 
     now = datetime.now()
     today = date.today()
@@ -594,11 +602,9 @@ async def quick_checkout(
         Employee.is_active == True,
     ).first()
 
-    if not emp or not verify_pin(pin, emp.pin_hash):
-        return JSONResponse(
-            {"ok": False, "error": "Invalid PIN."},
-            status_code=401,
-        )
+    denied = _pin_denied(emp, pin)
+    if denied:
+        return denied
 
     today = date.today()
     now = datetime.now()
@@ -728,8 +734,9 @@ async def quick_offsite(
         Employee.id == employee_id,
         Employee.is_active == True,
     ).first()
-    if not emp or not verify_pin(pin, emp.pin_hash):
-        return JSONResponse({"ok": False, "error": "Invalid PIN."}, status_code=401)
+    denied = _pin_denied(emp, pin)
+    if denied:
+        return denied
 
     place = " ".join((location or "").split())
     if not place:
@@ -876,8 +883,9 @@ async def quick_phone(
         Employee.id == employee_id,
         Employee.is_active == True,
     ).first()
-    if not emp or not verify_pin(pin, emp.pin_hash):
-        return JSONResponse({"ok": False, "error": "Invalid PIN."}, status_code=401)
+    denied = _pin_denied(emp, pin)
+    if denied:
+        return denied
 
     length = _quick_phone_hours(hours)
     if length is None:
@@ -954,8 +962,9 @@ async def quick_after_hours(
         Employee.id == employee_id,
         Employee.is_active == True,
     ).first()
-    if not emp or not verify_pin(pin, emp.pin_hash):
-        return JSONResponse({"ok": False, "error": "Invalid PIN."}, status_code=401)
+    denied = _pin_denied(emp, pin)
+    if denied:
+        return denied
 
     today = date.today()
     work_date = today
@@ -1062,8 +1071,9 @@ async def verify_pin_endpoint(
         Employee.is_active == True,
     ).first()
 
-    if not emp or not verify_pin(pin, emp.pin_hash):
-        return JSONResponse({"valid": False})
+    error = check_pin_attempt(emp, pin)
+    if error:
+        return JSONResponse({"valid": False, "error": error})
 
     return JSONResponse({"valid": True})
 

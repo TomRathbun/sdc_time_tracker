@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.auth import verify_pin, create_session_token, get_current_employee, is_valid_pin
+from app.auth import check_pin_attempt, create_session_token, get_current_employee, is_valid_pin
 from app.config import SESSION_COOKIE_NAME, BEOD_MINIMUM_HOURS
 from app.models import Employee, TimeEntry, EntryType, LeaveRequest, LeaveStatus, DailySummary, OffsiteEntry, Role
 from app.services.audit import log_action
@@ -370,13 +370,14 @@ async def login_submit(
     selected = db.query(Employee).filter(Employee.id == employee_id, Employee.is_active == True).first()
     employees = db.query(Employee).filter(Employee.is_active == True).order_by(Employee.name).all()
 
-    if not selected or not verify_pin(pin, selected.pin_hash):
+    pin_error = check_pin_attempt(selected, pin)
+    if pin_error:
         display_count = int(get_setting(db, "login_names_display_count"))
         return templates.TemplateResponse("login.html", {
             "request": request,
             "employees": employees,
             "selected_employee": selected,
-            "error": "Invalid PIN. Please try again.",
+            "error": pin_error if pin_error != "Invalid PIN." else "Invalid PIN. Please try again.",
             "weapon": _get_random_weapon(),
             "display_count": display_count,
             "comment_threshold": _comment_threshold(db),

@@ -12,6 +12,7 @@ ENV/
 sdc_time.db
 sdc_time.db-shm
 sdc_time.db-wal
+.stt_session_secret
 uploads/
 *.log
 .DS_Store
