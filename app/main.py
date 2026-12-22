@@ -1,23 +1,39 @@
 """Main FastAPI application."""
 
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.config import APP_NAME, APP_VERSION
+# Hosted runtimes may import this file as the entrypoint. Keep the repo root
+# on sys.path so `app.*` imports resolve even when cwd is the app package.
+_ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from app.config import APP_NAME, APP_VERSION, BASE_DIR
 from app.database import init_db
 from app.routes import auth, dashboard, time_entry, leave, admin, reports, quick_action, suggestions, inbox, changes
 
-# Create a static directory if not exists
-Path("app/static/css").mkdir(parents=True, exist_ok=True)
-Path("app/static/js").mkdir(parents=True, exist_ok=True)
+STATIC_DIR = BASE_DIR / "app" / "static"
+for _static_subdir in ("css", "js"):
+    try:
+        STATIC_DIR.joinpath(_static_subdir).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
 
-# Mount static files
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
+# Mount static files from an absolute path so hosting cwd does not matter
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/health")
+async def health():
+    """Liveness probe for hosted deploys."""
+    return {"ok": True, "app": APP_NAME, "demo": True}
 
 # Include routers
 app.include_router(auth.router)
@@ -124,27 +140,50 @@ async def startup():
 
 
 def _seed_default_data():
-    """Create the live roster if the database has no employees yet."""
+    """Create the demo roster if the database has no employees yet.
+
+    Also hide any leftover names that are not on the dummy roster so a copied
+    database cannot show real staff in this hosted preview.
+    """
     from app.database import SessionLocal
     from app.models import Employee
-    from app.auth import hash_pin
-    from app.live_roster import LIVE_ROSTER, INITIAL_PIN
+    from app.auth import hash_pin, verify_pin
+    from app.live_roster import LIVE_ROSTER, INITIAL_PIN, PIN_NEEDS_RESET
 
     db = SessionLocal()
     try:
-        if db.query(Employee).count() == 0:
-            pin_hash = hash_pin(INITIAL_PIN)
-            db.add_all([
-                Employee(
+        pin_hash = hash_pin(INITIAL_PIN)
+        wanted = {name: role for name, role in LIVE_ROSTER}
+        existing = {emp.name: emp for emp in db.query(Employee).all()}
+
+        created = 0
+        for name, role in LIVE_ROSTER:
+            emp = existing.get(name)
+            if emp is None:
+                db.add(Employee(
                     name=name,
                     pin_hash=pin_hash,
                     role=role,
                     is_active=True,
-                    pin_needs_reset=True,
-                )
-                for name, role in LIVE_ROSTER
-            ])
-            db.commit()
-            print(f"Seeded {len(LIVE_ROSTER)} live employees (PIN {INITIAL_PIN}, change on first login)")
+                    pin_needs_reset=PIN_NEEDS_RESET,
+                ))
+                created += 1
+            else:
+                emp.role = role
+                emp.is_active = True
+                if PIN_NEEDS_RESET and verify_pin(INITIAL_PIN, emp.pin_hash):
+                    emp.pin_needs_reset = True
+
+        hidden = 0
+        for emp in db.query(Employee).all():
+            if emp.name not in wanted and emp.is_active:
+                emp.is_active = False
+                hidden += 1
+
+        db.commit()
+        if created:
+            print(f"Seeded {created} demo employees (PIN {INITIAL_PIN})")
+        if hidden:
+            print(f"Hid {hidden} non-demo roster name(s)")
     finally:
         db.close()

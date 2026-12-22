@@ -8,7 +8,7 @@ from app.templating import get_templates
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.auth import get_current_employee, hash_pin
+from app.auth import get_current_employee, hash_pin, is_valid_pin
 from app.models import (
     Employee, Role, RemoteAuthorization, AuthorizationStatus,
     DailySummary, TimeEntry, EntryType, LeaveRequest, LeaveStatus, LeaveType,
@@ -33,6 +33,27 @@ router = APIRouter()
 templates = get_templates()
 
 
+def _parse_role(value: str) -> Role | None:
+    try:
+        return Role(value)
+    except ValueError:
+        return None
+
+
+def _can_assign_role(actor: Employee, role: Role) -> bool:
+    """Managers may assign any role. Supervisors may not create or promote managers."""
+    if actor.role == Role.manager:
+        return True
+    return actor.role == Role.supervisor and role != Role.manager
+
+
+def _can_manage_employee(actor: Employee, target: Employee) -> bool:
+    """Supervisors may manage staff, but not a manager account."""
+    if actor.role == Role.manager:
+        return True
+    return actor.role == Role.supervisor and target.role != Role.manager
+
+
 @router.get("/admin", response_class=HTMLResponse)
 async def admin_page(request: Request, db: Session = Depends(get_db)):
     """Admin dashboard."""
@@ -40,7 +61,7 @@ async def admin_page(request: Request, db: Session = Depends(get_db)):
     if not employee or employee.role not in (Role.manager, Role.supervisor):
         return RedirectResponse(url="/login", status_code=303)
 
-    employees = db.query(Employee).order_by(Employee.name).all()
+    employees = db.query(Employee).filter(Employee.is_active == True).order_by(Employee.name).all()  # noqa: E712
     authorizations = db.query(RemoteAuthorization).filter(
         RemoteAuthorization.date >= date.today(),
     ).order_by(RemoteAuthorization.date).all()
@@ -69,11 +90,17 @@ async def add_employee(
     if not employee or employee.role not in (Role.manager, Role.supervisor):
         return RedirectResponse(url="/login", status_code=303)
 
+    assigned_role = _parse_role(role)
+    if assigned_role is None or not _can_assign_role(employee, assigned_role):
+        return RedirectResponse(url="/admin", status_code=303)
+    if not is_valid_pin(pin):
+        return RedirectResponse(url="/admin", status_code=303)
+
     new_emp = Employee(
         name=name,
         email=email.strip() or None,
         pin_hash=hash_pin(pin),
-        role=Role(role),
+        role=assigned_role,
         is_active=True,
     )
     db.add(new_emp)
@@ -141,7 +168,7 @@ async def toggle_employee(
         return RedirectResponse(url="/login", status_code=303)
 
     target = db.query(Employee).filter(Employee.id == emp_id).first()
-    if target and target.id != employee.id:
+    if target and target.id != employee.id and _can_manage_employee(employee, target):
         old_val = target.is_active
         target.is_active = not target.is_active
         db.commit()
@@ -178,6 +205,16 @@ async def edit_employee(
     target = db.query(Employee).filter(Employee.id == emp_id).first()
     if not target:
         return RedirectResponse(url="/admin", status_code=303)
+    if not _can_manage_employee(employee, target):
+        return RedirectResponse(url="/admin", status_code=303)
+
+    assigned_role = _parse_role(role)
+    if assigned_role is None or not _can_assign_role(employee, assigned_role):
+        return RedirectResponse(url="/admin", status_code=303)
+
+    new_pin = reset_pin.strip()
+    if new_pin and not is_valid_pin(new_pin):
+        return RedirectResponse(url="/admin", status_code=303)
 
     old_values = {
         "name": target.name,
@@ -190,7 +227,7 @@ async def edit_employee(
 
     target.name = name.strip()
     target.email = email.strip() or None
-    target.role = Role(role)
+    target.role = assigned_role
     target.vacation_days_per_year = max(0.0, float(vacation_days))
     target.sick_days_per_year = max(0.0, float(sick_days))
     target.work_week = "emirati" if (work_week or "").strip().lower() == "emirati" else "expat"
@@ -201,8 +238,8 @@ async def edit_employee(
         save_prefs(target, form.getlist("mail_shown"), set(form.getlist("mail_on")))
 
     # Optionally reset PIN
-    if reset_pin.strip():
-        target.pin_hash = hash_pin(reset_pin.strip())
+    if new_pin:
+        target.pin_hash = hash_pin(new_pin)
         target.pin_needs_reset = True
 
     db.commit()
@@ -240,6 +277,8 @@ async def test_employee_email(
     target = db.query(Employee).filter(Employee.id == emp_id).first()
     if not target:
         return JSONResponse({"ok": False, "message": "That person is not on the roster."}, status_code=404)
+    if not _can_manage_employee(employee, target):
+        return JSONResponse({"ok": False, "message": "Not allowed."}, status_code=403)
 
     from app.services.email import send_test_email
 
@@ -268,7 +307,7 @@ async def delete_employee(
         return RedirectResponse(url="/login", status_code=303)
 
     target = db.query(Employee).filter(Employee.id == emp_id).first()
-    if not target or target.id == employee.id:
+    if not target or target.id == employee.id or not _can_manage_employee(employee, target):
         return RedirectResponse(url="/admin", status_code=303)
 
     # Check for existing time data

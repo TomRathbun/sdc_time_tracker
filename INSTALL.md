@@ -1,8 +1,10 @@
 # Install SDC Time Tracker on a new computer
 
+> **This branch is a hosted demo.** Use the fictional accounts in `README.md` (PIN `1234`). Do not load real staff names here. SMTP is disabled. For the production kiosk install, use `main`.
+
 Use this when you stand up the kiosk/server PC at work. The app listens on **all interfaces, port 8888**. Staff open it in a browser on this machine or from another device on the LAN / Tailscale.
 
-The live employee list is in git (`app/live_roster.py`). The SQLite database (`sdc_time.db`) is **not** in git — it is created on first start.
+The demo employee list is in git (`app/live_roster.py`). The SQLite database (`sdc_time.db`) is **not** in git — it is created on first start.
 
 | | |
 |---|---|
@@ -11,8 +13,8 @@ The live employee list is in git (`app/live_roster.py`). The SQLite database (`s
 | URL (this PC) | `http://127.0.0.1:8888` |
 | URL (other PCs) | `http://<this-pc-ip>:8888` |
 | First PIN | `1234` (everyone must change it on first login) |
-| Managers | Jermaine Corley, Tom Rathbun |
-| Supervisor | Omar Eldeeb |
+| Manager | Alex Harper |
+| Supervisor | Samira Quinn |
 
 Pick **Windows** or **RHEL** below, then do the **common** steps.
 
@@ -74,7 +76,7 @@ cd C:\sdc_time_tracker
 uv run python run.py --no-ssl
 ```
 
-Leave this window open. First start creates `sdc_time.db` and seeds the live roster.
+Leave this window open. First start creates `sdc_time.db` and seeds the demo roster.
 
 Open a browser on this PC: **http://127.0.0.1:8888**
 
@@ -228,7 +230,7 @@ journalctl -u sdc-time-tracker -f
 
 ### Confirm the roster
 
-On a **brand-new** database, first start already creates all live employees.
+On a **brand-new** database, first start already creates the demo employees.
 
 If you copied an old `sdc_time.db` or still see demo names (John Smith, Admin Manager, …):
 
@@ -238,7 +240,7 @@ uv run python load_live_roster.py
 
 That upserts the live list, deactivates leftovers, and **clears the audit log**.
 
-Log in as **Tom Rathbun** or **Jermaine Corley** with PIN **1234**, then set a personal PIN.
+Log in as **Alex Harper** with PIN **1234**, then set a new PIN when prompted.
 
 ### Shared kiosk browser
 
@@ -321,6 +323,6 @@ Manager login → **Administration → Data reset** → check **Clear audit log*
 ## What success looks like
 
 1. `http://127.0.0.1:8888` shows **SDC Time Tracker** with the live name list.  
-2. Tom Rathbun or Jermaine Corley can log in with `1234` and is forced to set a new PIN.  
+2. Alex Harper can log in with `1234`.  
 3. Another device on the LAN can open `http://<server-ip>:8888`.  
 4. After reboot, the app is reachable again if you set Task Scheduler / systemd.

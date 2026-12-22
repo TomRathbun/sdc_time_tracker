@@ -111,7 +111,7 @@ def poll_inbox(db: Session) -> tuple[int, str]:
     Opens the mailbox read-only, so Gmail still shows the mail as unread.
     """
     if not IMAP_ENABLED:
-        return 0, "Inbox reading is off. Set SMTP_USER and SMTP_PASSWORD, then restart."
+        return 0, "Inbox reading is off on this demo. No mail is fetched or sent."
 
     user = (SMTP_USER or "").strip()
     password = (SMTP_PASSWORD or "").replace(" ", "")
