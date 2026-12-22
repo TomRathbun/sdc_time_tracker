@@ -1,6 +1,6 @@
 # SDC Time Tracker — hosted demo
 
-This branch is a **hosted preview** of the SDC Time Tracker. It uses fictional staff only, keeps PIN `1234` for every demo account, and never sends email.
+This branch is a **hosted preview** of the SDC Time Tracker. It uses fictional staff only, starts every demo account on PIN `1234`, then asks each person to choose a new PIN, and never sends email.
 
 Do not merge this branch into `main`. The production roster and SMTP settings stay on `main`.
 
@@ -15,7 +15,7 @@ Do not merge this branch into `main`. The production roster and SMTP settings st
 | Riley Okonkwo | Employee | `1234` |
 | Morgan Ellis | Employee | `1234` |
 
-PIN reset is not forced on this demo, so testers can keep using `1234`.
+The first sign-in uses `1234`. After that, each person must set a new 4-digit PIN before using the rest of the app.
 
 ## What this demo changes
 
@@ -47,7 +47,7 @@ SQLite lives on the app filesystem. Punches persist across process restarts on t
 
 ## Typical demo flow
 
-1. Open the login page and pick **Jordan Hale**, PIN `1234`
+1. Open the login page and pick **Jordan Hale**, PIN `1234`, then set a new PIN
 2. Check in, then check out from the dashboard
 3. Request leave
 4. Sign in as **Alex Harper** to open Admin, timesheet, leave approvals, and Reports

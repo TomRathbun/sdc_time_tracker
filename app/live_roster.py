@@ -17,5 +17,5 @@ LIVE_ROSTER = [
 ]
 
 INITIAL_PIN = "1234"
-# Demo testers keep the documented PIN. Production go-live still forces a reset.
-PIN_NEEDS_RESET = False
+# First sign-in uses 1234, then each person must choose a new PIN.
+PIN_NEEDS_RESET = True

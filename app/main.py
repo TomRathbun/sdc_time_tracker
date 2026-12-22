@@ -147,7 +147,7 @@ def _seed_default_data():
     """
     from app.database import SessionLocal
     from app.models import Employee
-    from app.auth import hash_pin
+    from app.auth import hash_pin, verify_pin
     from app.live_roster import LIVE_ROSTER, INITIAL_PIN, PIN_NEEDS_RESET
 
     db = SessionLocal()
@@ -171,6 +171,8 @@ def _seed_default_data():
             else:
                 emp.role = role
                 emp.is_active = True
+                if PIN_NEEDS_RESET and verify_pin(INITIAL_PIN, emp.pin_hash):
+                    emp.pin_needs_reset = True
 
         hidden = 0
         for emp in db.query(Employee).all():

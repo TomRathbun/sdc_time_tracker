@@ -240,7 +240,7 @@ uv run python load_live_roster.py
 
 That upserts the live list, deactivates leftovers, and **clears the audit log**.
 
-Log in as **Alex Harper** with PIN **1234**. This demo does not force a PIN change.
+Log in as **Alex Harper** with PIN **1234**, then set a new PIN when prompted.
 
 ### Shared kiosk browser
 

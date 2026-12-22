@@ -451,6 +451,14 @@ async def reset_pin_submit(
             "error": "PIN must be exactly 4 digits.",
         })
 
+    from app.live_roster import INITIAL_PIN
+    if new_pin == INITIAL_PIN:
+        return templates.TemplateResponse("reset_pin.html", {
+            "request": request,
+            "employee": employee,
+            "error": "Choose a PIN other than the first-login PIN.",
+        })
+
     # Update PIN
     from app.auth import hash_pin
     employee.pin_hash = hash_pin(new_pin)

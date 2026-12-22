@@ -1,6 +1,6 @@
 # Hosted demo notes
 
-Fictional accounts, PIN `1234` for everyone:
+Fictional accounts. First PIN is `1234` for everyone, then each person must choose a new PIN:
 
 - Alex Harper — manager
 - Samira Quinn — supervisor

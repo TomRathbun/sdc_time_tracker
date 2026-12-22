@@ -68,7 +68,7 @@ def main() -> None:
     print(f"Created {created}  Updated {updated}  Deactivated {len(deactivated)}  Audit cleared {n_audit}")
     if deactivated:
         print("Deactivated:", ", ".join(deactivated))
-    print(f"All demo accounts use PIN {INITIAL_PIN}.")
+    print(f"All demo accounts start with PIN {INITIAL_PIN} and must choose a new PIN.")
 
 
 if __name__ == "__main__":
