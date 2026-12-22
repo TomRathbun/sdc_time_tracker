@@ -41,10 +41,15 @@ logger = logging.getLogger(__name__)
 def _pin_denied(emp, pin: str):
     """Return a JSON error when the PIN check fails or the account is locked."""
     error = check_pin_attempt(emp, pin)
-    if not error:
-        return None
-    status = 429 if error == PIN_LOCKED_MESSAGE else 401
-    return JSONResponse({"ok": False, "error": error}, status_code=status)
+    if error:
+        status = 429 if error == PIN_LOCKED_MESSAGE else 401
+        return JSONResponse({"ok": False, "error": error}, status_code=status)
+    if emp.pin_needs_reset:
+        return JSONResponse(
+            {"ok": False, "error": "Sign in and choose a new PIN first."},
+            status_code=403,
+        )
+    return None
 
 
 def round_down_5(dt: datetime) -> datetime:
