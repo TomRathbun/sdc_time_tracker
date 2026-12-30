@@ -16,7 +16,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 from sqlalchemy.orm import Session
 
-from app.services.time_calc import get_target_hours
+from app.services.time_calc import get_target_hours, national_service_cover
 from app.config import BASE_DIR
 from app.models import (
     Employee, TimeEntry, OffsiteEntry, PhoneSupportEntry, AfterHoursEntry, DailySummary,
@@ -177,6 +177,10 @@ def _day_data(db: Session, emp_id: int, d: date) -> dict:
         elif lt == LeaveType.uae_holiday:
             hol = val
 
+    service, _pending = national_service_cover(db, emp_id, d)
+    if service and (work or 0) < service:
+        work = service
+
     return {
         "in": first_in,
         "out": last_out,
@@ -190,6 +194,7 @@ def _day_data(db: Session, emp_id: int, d: date) -> dict:
         "sick": sick,
         "covid": covid,
         "holiday": hol,
+        "service": service or None,
     }
 
 
@@ -376,6 +381,8 @@ def write_week_sheet(
             planned.append(("Remote Site", _vals7("offsite"), "num", None))
         if _any("after"):
             planned.append(("After Hours", _vals7("after"), "num", None))
+        if _any("service"):
+            planned.append(("National Service", _vals("service"), "num", "fosc"))
         if _any("beod"):
             planned.append(("BEOD", _vals("beod"), "num", "beod"))
         planned.append(("Normal Time - FOSC", _vals("fosc"), "num", "fosc"))

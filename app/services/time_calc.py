@@ -86,7 +86,37 @@ def day_work_hours(db: Session, employee_id: int, day: date) -> float:
         claimed = float(summary.beod_requested_hours or BEOD_CREDIT_HOURS)
         if clock + off_h + phone_h + after_h >= BEOD_MINIMUM_HOURS:
             beod = claimed
-    return round(clock + off_h + phone_h + after_h + beod, 2)
+    worked = round(clock + off_h + phone_h + after_h + beod, 2)
+    service, _pending = national_service_cover(db, employee_id, day)
+    if service > worked:
+        worked = service
+    return worked
+
+
+def national_service_cover(db: Session, employee_id: int, day: date) -> tuple[float, bool]:
+    """Target hours when an Emirati is on national service that day.
+
+    Pending counts, same as leave. The second value is True when it is still pending.
+    A rejected request does not count. Weekend days stay zero.
+    """
+    target = get_target_hours(day)
+    if target <= 0 or not employee_id:
+        return 0.0, False
+    from app.models import NationalService, LeaveStatus
+    rows = (
+        db.query(NationalService)
+        .filter(
+            NationalService.employee_id == employee_id,
+            NationalService.status.in_([LeaveStatus.pending, LeaveStatus.approved]),
+            NationalService.start_date <= day,
+            NationalService.end_date >= day,
+        )
+        .all()
+    )
+    if not rows:
+        return 0.0, False
+    pending = all(row.status != LeaveStatus.approved for row in rows)
+    return float(target), pending
 
 
 def friday_required_hours(db: Session, employee_id: int, work_date: date) -> float:
@@ -649,6 +679,11 @@ def get_weekly_summary(
                 leave_hrs = target
                 leave_type = covering[0].leave_type
                 leave_pending = covering[0].status != LeaveStatus.approved
+        service, service_pending = (0.0, False)
+        if leave_hrs <= 0:
+            service, service_pending = national_service_cover(db, employee_id, day)
+            if service > worked:
+                worked = service
         effective = round(worked + leave_hrs, 2)
         label = ""
         if leave_type and leave_hrs:
@@ -661,6 +696,8 @@ def get_weekly_summary(
             }.get(raw, raw.replace("_", " ").title())
             if leave_pending:
                 label += " pending"
+        elif service:
+            label = "NS pending" if service_pending else "NS"
 
         days.append({
             "date": day,

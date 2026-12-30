@@ -231,6 +231,9 @@ def remind_missed_entries(db: Session, now: datetime | None = None) -> int:
             day = today - timedelta(days=offset)
             if get_target_hours(day) <= 0 or _has_leave(db, person.id, day):
                 continue
+            from app.services.time_calc import national_service_cover
+            if national_service_cover(db, person.id, day)[0] > 0:
+                continue
             status = current_status(db, person.id, day)
             if status == STATUS_NOT_STARTED:
                 if friday_required_hours(db, person.id, day) <= 0:

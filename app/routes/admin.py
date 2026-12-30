@@ -22,6 +22,7 @@ from app.services.time_calc import (
     format_beod_length,
     format_duration,
     get_target_hours,
+    national_service_cover,
     normalize_beod_length,
     update_daily_summary,
 )
@@ -424,6 +425,9 @@ async def team_timesheet(
             is_leave_pending = (l_req and l_req.status == LeaveStatus.pending)
 
             worked = s.total_hours if s else 0.0
+            ns_hours, _ns_pending = national_service_cover(db, emp.id, d)
+            if ns_hours > worked:
+                worked = ns_hours
             
             # Live tracking for today
             is_in = False
@@ -462,6 +466,11 @@ async def team_timesheet(
             
             pto_pending = (leave_hrs > 0 and not leave_approved_flag) or is_leave_pending
             pto_approved = (leave_hrs > 0 and leave_approved_flag) or is_leave_approved
+            if ns_hours and not leave_hrs:
+                if live_worked < ns_hours:
+                    live_worked = ns_hours
+                if worked < ns_hours:
+                    worked = ns_hours
 
             # Effective total: only include approved PTO
             approved_leave = leave_hrs if leave_approved_flag else 0.0
@@ -604,6 +613,7 @@ async def team_timesheet(
                     )
                     if s and (s.beod_hours or s.lunch_end_of_day) else ""
                 ),
+                "national_service": ns_hours,
             })
 
         rows.append({

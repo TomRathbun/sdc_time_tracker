@@ -17,7 +17,7 @@ from app.services.time_calc import (
     get_target_hours, get_weekly_summary,
     calculate_clock_hours, calculate_offsite_hours, calculate_phone_hours, calculate_after_hours,
     projected_checkout_from_entries, format_beod_length,
-    friday_required_hours, week_start_for, work_week_of,
+    friday_required_hours, week_start_for, work_week_of, national_service_cover,
 )
 from app.services.leave_balance import get_leave_balance
 
@@ -120,6 +120,9 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
     after_hours = calculate_after_hours(todays_after)
     beod_hours = float(daily_summary.beod_hours or 0) if daily_summary else 0.0
     fosc_hours = round(clock_hours + offsite_hours + phone_hours + after_hours + beod_hours, 2)
+    service_hours, _service_pending = national_service_cover(db, employee.id, today)
+    if service_hours and not (daily_summary and daily_summary.leave_hours):
+        fosc_hours = round(max(fosc_hours, service_hours), 2)
 
     leave_hours = 0.0
     leave_approved = False
@@ -321,6 +324,7 @@ async def my_time_report(
         # Hours come from the punches on the page, including a past day that was
         # edited after the stored summary was written.
         fosc = round(clock + off_h + phone_h + after_h + beod, 2)
+        service, _service_pending = national_service_cover(db, subject.id, d)
 
         leave_h = float(summary.leave_hours or 0) if summary else 0.0
         leave_ok = bool(summary and summary.leave_approved and leave_h)
@@ -328,6 +332,8 @@ async def my_time_report(
         if summary and summary.leave_type and leave_h:
             lt = summary.leave_type.value
             leave_label = _LEAVE_LABELS.get(lt, lt.replace("_", " ").title())
+        if service and not leave_h:
+            fosc = round(max(fosc, service), 2)
         effective = round(fosc + (leave_h if leave_ok else 0.0), 2)
         beod_label = ""
         if summary and (summary.beod_hours or summary.lunch_end_of_day):
@@ -352,6 +358,7 @@ async def my_time_report(
             "leave": leave_h,
             "leave_ok": leave_ok,
             "leave_label": leave_label,
+            "national_service": service,
             "effective": effective,
             "compliant": effective + 0.01 >= target if target else True,
         })

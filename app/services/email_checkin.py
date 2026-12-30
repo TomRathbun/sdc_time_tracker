@@ -76,7 +76,11 @@ def _on_leave(db: Session, employee_id: int, today: date) -> bool:
         )
         .first()
     )
-    return request is not None
+    if request is not None:
+        return True
+    from app.services.time_calc import national_service_cover
+    hours, _pending = national_service_cover(db, employee_id, today)
+    return hours > 0
 
 
 def issue_checkin_token(db: Session, employee: Employee, expected: datetime) -> CheckinToken | None:

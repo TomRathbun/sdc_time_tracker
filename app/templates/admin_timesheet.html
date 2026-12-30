@@ -251,6 +251,9 @@
                                 {% if cell.offsite_hours %}
                                 <div class="text-[9px] text-accent-400/90 text-center">Offsite {{ cell.offsite_hours|hm }}</div>
                                 {% endif %}
+                                {% if cell.national_service %}
+                                <div class="text-[9px] text-emerald-300 text-center">National service {{ cell.national_service|hm }}</div>
+                                {% endif %}
 
                                 {% if cell.pto_approved and cell.display_leave_hours %}
                                 <div class="text-[9px] text-accent-400 text-center mt-0.5">{{ cell.leave_type_label }} +{{ cell.display_leave_hours|hm }} ✓</div>
@@ -260,7 +263,7 @@
                                 {% endif %}
 
                                 {% if cell.status == 'future' or cell.status == 'off' %}
-                                {% if not cell.ci_punches and not cell.pto_pending and not cell.is_leave %}
+                                {% if not cell.ci_punches and not cell.pto_pending and not cell.is_leave and not cell.national_service %}
                                 <div class="text-center text-xs text-gray-600 py-2">—</div>
                                 {% endif %}
                                 {% elif cell.status == 'missing' %}

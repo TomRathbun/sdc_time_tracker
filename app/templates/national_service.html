@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}National service — SDC Time Tracker{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/flatpickr.min.css">
+<link rel="stylesheet" href="/static/css/flatpickr-dark.css">
+<script src="/static/js/flatpickr.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-8">
+        <a href="/" class="text-gray-400 hover:text-white text-sm flex items-center gap-1 mb-4 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to Dashboard
+        </a>
+        <h1 class="text-2xl font-bold text-white">National service</h1>
+        <p class="text-gray-400 mt-1">For Emirati employees. Each workday in the range counts as that day's hours. Monday–Thursday is 9 hours, Friday is 4. There is no check-in or check-out.</p>
+    </div>
+
+    {% if error %}
+    <div class="mb-6 p-4 rounded-xl bg-danger-500/10 border border-danger-500/30 text-danger-300 text-sm">{{ error }}</div>
+    {% endif %}
+    {% if success %}
+    <div class="mb-6 p-4 rounded-xl bg-success-500/10 border border-success-500/30 text-success-300 text-sm">{{ success }}</div>
+    {% endif %}
+
+    {% if not emirati %}
+    <div class="glass-card p-6 text-sm text-gray-300">National service is only for employees on the Emirati work week.</div>
+    {% else %}
+    <div class="glass-card p-6 mb-6">
+        <form method="POST" action="/time/national-service">
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label for="start_date" class="block text-sm text-gray-300 mb-2">First day</label>
+                    <input type="text" name="start_date" id="start_date" required readonly data-osk-ignore class="form-input cursor-pointer">
+                </div>
+                <div>
+                    <label for="end_date" class="block text-sm text-gray-300 mb-2">Last day</label>
+                    <input type="text" name="end_date" id="end_date" required readonly data-osk-ignore class="form-input cursor-pointer">
+                </div>
+            </div>
+            <div class="mb-6">
+                <label for="comments" class="block text-sm text-gray-300 mb-2">Note</label>
+                <input type="text" name="comments" id="comments" class="form-input" placeholder="Optional">
+            </div>
+            <button type="submit" class="w-full btn-primary py-3">Record national service</button>
+        </form>
+    </div>
+
+    {% if rows %}
+    <div class="glass-card p-6">
+        <h2 class="text-sm font-semibold text-gray-300 mb-3">Recorded</h2>
+        <ul class="space-y-3">
+            {% for row in rows %}
+            <li class="flex items-center justify-between gap-3 text-sm border-b border-white/5 pb-3">
+                <span class="text-white">
+                    {{ row.start_date.strftime("%d %b %Y") }} – {{ row.end_date.strftime("%d %b %Y") }}
+                    <span class="block text-xs text-gray-500">{{ row.status.value }}{% if row.comments %} · {{ row.comments }}{% endif %}</span>
+                </span>
+                {% if row.status.value != 'rejected' %}
+                <form method="POST" action="/time/national-service/remove">
+                    <input type="hidden" name="entry_id" value="{{ row.id }}">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-danger-500/40 text-danger-300">Remove</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof flatpickr !== 'function') return;
+    ['start_date', 'end_date'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) flatpickr(el, { dateFormat: 'Y-m-d', disableMobile: true, allowInput: false });
+    });
+});
+</script>
+{% endblock %}

@@ -23,7 +23,8 @@ from app.services.email_checkout import _fresh_reply, _mark_answered, _notify, _
 from app.services.email_layout import render_email
 from app.services.leave_balance import can_request_leave, count_workdays, partial_pto_error
 from app.services.leave_sync import apply_leave_approval
-from app.services.time_calc import format_duration, get_target_hours, update_daily_summary, after_hours_window
+from app.services.national_service import request_national_service
+from app.services.time_calc import format_duration, get_target_hours, update_daily_summary, after_hours_window, work_week_of
 from app.services.time_offset import offset_approved_default
 from app.services.time_state import OFFSITE_CHECKOUT_COMMENT, depart_for_offsite, validate_offsite_range
 
@@ -41,6 +42,7 @@ _PHONE_WORDS = {"phone", "phone call", "call", "1"}
 _AFTER_WORDS = {"after", "after hours", "afterhours", "after hour"}
 _OFFSITE_WORDS = {"offsite", "off site", "remote", "remote site", "2"}
 _PTO_WORDS = {"pto", "leave", "vacation", "sick", "3"}
+_SERVICE_WORDS = {"service", "national service", "ns"}
 _TIMELINE_WORDS = {"timeline", "status", "4"}
 _EOD_WORDS = {"eod", "daily", "end of day", "5"}
 _WEEKLY_WORDS = {"weekly", "week", "6"}
@@ -92,6 +94,8 @@ def _choice(fresh: str, subject: str) -> str:
         return "approve"
     if key in _PTO_WORDS or key.startswith("pto") or key.startswith("leave"):
         return "pto"
+    if key in _SERVICE_WORDS or key.startswith("service"):
+        return "service"
     if key in _OFFSITE_WORDS or key.startswith("offsite") or key.startswith("off site"):
         return "offsite"
     if key in _AFTER_WORDS or key.startswith("after"):
@@ -200,6 +204,12 @@ def _menu_text(employee: Employee, unknown: bool) -> tuple[str, str]:
         "PTO",
         "Request leave. Full day, or part of a day.",
     ]
+    if work_week_of(employee) == "emirati":
+        lines.extend([
+            "",
+            "SERVICE",
+            "National service. Each workday counts as that day's hours. You do not check in.",
+        ])
     if employee.role == Role.manager:
         lines.extend([
             "",
@@ -372,6 +382,8 @@ def _handle_form(db: Session, message, employee: Employee, form: EmailForm, fiel
         return _finish_offsite(db, message, employee, form, fields)
     if form.kind == "pto":
         return _finish_pto(db, message, employee, form, fields)
+    if form.kind == "service":
+        return _finish_service(db, message, employee, form, fields)
     if form.kind == "approve":
         return _finish_approve(db, message, employee, form, message.body_text or "")
     return False
@@ -670,12 +682,52 @@ def _finish_pto(db, message, employee, form, fields) -> bool:
     return _accept(db, message, employee, form, "PTO recorded", text, undo)
 
 
+def _finish_service(db, message, employee, form, fields) -> bool:
+    if work_week_of(employee) != "emirati":
+        return _reject(db, message, employee, "National service was not recorded", "National service is only for Emirati employees.")
+    today = date.today()
+    start = _parse_date(fields.get("START") or "", today)
+    end = _parse_date(fields.get("END") or fields.get("START") or "", today)
+    if start is None or end is None:
+        return _reject(
+            db, message, employee, "National service was not recorded",
+            "START and END must look like 2026-12-30 or 30/12/2026.",
+        )
+    error, row = request_national_service(db, employee, start, end, fields.get("NOTE") or "")
+    if error:
+        return _reject(db, message, employee, "National service was not recorded", error)
+    days = count_workdays(start, end)
+    log_action(
+        db, action="email_national_service", entity_type="NationalService",
+        entity_id=row.id, employee_id=employee.id,
+        new_values={"start": start.isoformat(), "end": end.isoformat(), "workdays": days},
+    )
+
+    def undo():
+        db.delete(row)
+        db.commit()
+
+    return _accept(
+        db, message, employee, form, "National service recorded",
+        (
+            f"Accepted. National service for {days} workday(s), "
+            f"{start.strftime('%d %b %Y')} to {end.strftime('%d %b %Y')}. "
+            "Each workday counts as that day's hours. You do not check in. "
+            "Monday–Thursday is 9 hours and Friday is 4. The hours count now."
+        ),
+        undo,
+    )
+
+
 def _send_report(db, employee, kind: str, message) -> bool:
     if employee.role != Role.manager:
+        hint = "Reply PHONE, AFTER, OFFSITE, or PTO."
+        if work_week_of(employee) == "emirati":
+            hint = "Reply PHONE, AFTER, OFFSITE, PTO, or SERVICE."
         sent = _notify(
             employee,
             "That report is for a manager",
-            "Reply PHONE, AFTER, OFFSITE, or PTO. A manager can also reply TIMELINE, EOD, or WEEKLY.",
+            hint + " A manager can also reply TIMELINE, EOD, or WEEKLY.",
             reply_message_id=message.message_id or "",
             reply_subject=message.subject or "",
         )
@@ -1137,6 +1189,18 @@ def process_email_menu(db: Session) -> int:
             if _send_approval_list(db, employee, message):
                 done += 1
             continue
+        if picked == "service" and work_week_of(employee) != "emirati":
+            sent = _notify(
+                employee,
+                "National service is only for Emirati employees",
+                "Reply PHONE, AFTER, OFFSITE, or PTO.",
+                reply_message_id=message.message_id or "",
+                reply_subject=subject,
+            )
+            if sent:
+                _mark_answered(db, message)
+                done += 1
+            continue
         if picked in _REPORTS:
             if _send_report(db, employee, picked, message):
                 done += 1
@@ -1177,6 +1241,15 @@ def process_email_menu(db: Session) -> int:
                     "Weekend days are not counted. The confirmation can take up to 5 minutes.",
                 ],
             ),
+            "service": (
+                "National service",
+                [
+                    "Reply with these lines. Leave CODE unchanged.",
+                    "START is the first day. END is the last day.",
+                    "Each workday counts as that day's hours. Monday–Thursday is 9 hours, Friday is 4.",
+                    "You do not check in. Weekend days are not counted.",
+                ],
+            ),
         }
         if picked in forms:
             title, paragraphs = forms[picked]
@@ -1200,6 +1273,13 @@ def process_email_menu(db: Session) -> int:
                     "START: 09:00\n"
                     "END:\n"
                     "PLACE:\n"
+                    "NOTE:"
+                )
+            elif picked == "service":
+                pre = (
+                    f"CODE: {form.code}\n"
+                    f"START: {date.today().isoformat()}\n"
+                    f"END: {date.today().isoformat()}\n"
                     "NOTE:"
                 )
             else:

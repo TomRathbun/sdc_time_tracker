@@ -85,6 +85,7 @@
                         · offsite {{ day.offsite|hm }}
                         · phone {{ day.phone|hm }}
                         · after {{ day.after_hours|hm }}
+                        {% if day.national_service %} · national service {{ day.national_service|hm }}{% endif %}
                         {% if day.beod %} · BEOD +{{ day.beod_label or day.beod|hm }}{% if day.beod_pending %} pending{% endif %}{% endif %}
                     </p>
                 </div>

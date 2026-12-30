@@ -174,6 +174,21 @@ class AfterHoursEntry(Base):
     employee = relationship("Employee", back_populates="after_hours_entries")
 
 
+class NationalService(Base):
+    """Emirati national service. Work hours for a date range, with no punches."""
+    __tablename__ = "national_service"
+
+    id = Column(Integer, primary_key=True, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.id"), nullable=False, index=True)
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=False)
+    status = Column(Enum(LeaveStatus), default=LeaveStatus.pending, nullable=False)
+    comments = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    employee = relationship("Employee")
+
+
 class DailySummary(Base):
     __tablename__ = "daily_summaries"
     __table_args__ = (

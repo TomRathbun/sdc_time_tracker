@@ -20,6 +20,18 @@ AUDIENCES = ("employee", "supervisor", "manager", "customer")
 # Newest user-facing behavior. Slug is stable so a restart does not add a second row.
 FEATURE_CATALOG = (
     {
+        "slug": "national-service",
+        "title": "National service",
+        "added_on": date(2026, 12, 30),
+        "audience": "employee,manager",
+        "summary": (
+            "Emirati employees can record national service as a start and end date. "
+            "Each workday counts as that day's hours, 9 hours Monday–Thursday and 4 on Friday. "
+            "There is no check-in. The hours count immediately. "
+            "Open Service on the dashboard, or email hello and reply SERVICE."
+        ),
+    },
+    {
         "slug": "remove-after-hours",
         "title": "Remove a wrong after-hours entry",
         "added_on": date(2026, 11, 18),
