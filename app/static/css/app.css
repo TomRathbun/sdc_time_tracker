@@ -197,17 +197,49 @@
     border-color: rgba(255, 255, 255, 0.08);
 }
 
-/* Nav links */
+/* Nav links. Tight enough that a manager bar fits a 1080p screen. */
 .nav-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.875rem;
+    gap: 0.35rem;
+    padding: 0.4rem 0.5rem;
     border-radius: 0.625rem;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
     color: rgb(156, 163, 175);
     transition: all 0.15s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#main-nav {
+    overflow: hidden;
+}
+
+#main-nav .brand-clock,
+#main-nav .lm-mark {
+    width: 36px !important;
+    height: 36px !important;
+}
+
+#main-nav .brand-clock svg,
+#main-nav .lm-mark-gif {
+    width: 36px !important;
+    height: 36px !important;
+}
+
+.nav-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.nav-scroll::-webkit-scrollbar {
+    height: 4px;
+}
+
+.nav-scroll::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 999px;
 }
 
 .nav-link:hover {

@@ -45,7 +45,7 @@
     <script src="/static/js/htmx.min.js"></script>
 
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="/static/css/app.css?v=15">
+    <link rel="stylesheet" href="/static/css/app.css?v=16">
     <link rel="icon" type="image/png" href="/static/images/app_icon.png?v=7">
 
     <style>
@@ -68,19 +68,19 @@
     <!-- Navigation -->
     <nav class="fixed top-0 left-0 right-0 z-50 border-b border-white/5" id="main-nav">
         <div class="backdrop-blur-xl bg-surface-800/70">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center justify-between h-16">
+            <div class="w-full px-3 sm:px-4">
+                <div class="flex items-center h-16 gap-3 min-w-0">
                     <!-- Logo -->
-                    <a href="{% if employee.role.value == 'customer' %}/admin/timesheet{% else %}/{% endif %}" class="flex items-center gap-3 group">
+                    <a href="{% if employee.role.value == 'customer' %}/admin/timesheet{% else %}/{% endif %}" class="flex items-center gap-2 group shrink-0">
                         {% with brand_size='nav' %}{% include '_brand_clock.html' %}{% endwith %}
                         <span
-                            class="text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">SDC
+                            class="hidden lg:inline text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">SDC
                             Time Tracker</span>
                         {% with brand_size='nav' %}{% include '_brand_lm.html' %}{% endwith %}
                     </a>
 
-                    <!-- Nav Links -->
-                    <div class="hidden md:flex items-center gap-1">
+                    <!-- Nav Links. This row scrolls. The account and logout stay on screen. -->
+                    <div class="hidden md:flex flex-1 min-w-0 items-center gap-0.5 overflow-x-auto nav-scroll">
                         {% if employee.role.value == 'customer' %}
                         <a href="/admin/timesheet" class="nav-link" id="nav-timesheet">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -195,17 +195,16 @@
                         {% endif %}
                     </div>
 
-                    <!-- User Info + Logout -->
-                    <div class="flex items-center gap-4">
-                        <div class="hidden sm:flex items-center gap-2">
-                            <div
-                                class="w-8 h-8 rounded-full bg-gradient-to-br from-primary-400 to-accent-500 flex items-center justify-center text-sm font-bold text-white shadow-lg">
-                                {{ employee.name[0] }}
-                            </div>
-                            <div class="text-sm">
-                                <p class="font-medium text-gray-200">{{ employee.name }}</p>
-                                <p class="text-xs text-gray-500 capitalize">{{ employee.role.value }}</p>
-                            </div>
+                    <!-- User Info + Logout. Never pushed off the screen. -->
+                    <div class="flex items-center gap-2 shrink-0">
+                        <div
+                            class="w-8 h-8 rounded-full bg-gradient-to-br from-primary-400 to-accent-500 flex items-center justify-center text-sm font-bold text-white shadow-lg"
+                            title="{{ employee.name }}">
+                            {{ employee.name[0] }}
+                        </div>
+                        <div class="hidden xl:block text-sm">
+                            <p class="font-medium text-gray-200">{{ employee.name }}</p>
+                            <p class="text-xs text-gray-500 capitalize">{{ employee.role.value }}</p>
                         </div>
                         <a href="/logout"
                             class="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-all"
