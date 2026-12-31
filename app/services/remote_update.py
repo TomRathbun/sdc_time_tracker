@@ -90,9 +90,11 @@ def _read_json(path: Path) -> dict | None:
 
 def _send_result(data: dict) -> bool:
     if not EMAIL_ENABLED:
+        print("Update: mail is off, so the result email was not sent.")
         return False
     email = (data.get("email") or "").strip()
     if "@" not in email:
+        print("Update: no manager address on the request, so the result email was not sent.")
         return False
     from app.database import SessionLocal
     from app.models import Employee
@@ -113,6 +115,7 @@ def _send_result(data: dict) -> bool:
         db.close()
     match = next((row for row in people if (row.email or "").strip().lower() == email.lower()), None)
     if match is None:
+        print(f"Update: {email} is not an active manager, so the result email was not sent.")
         return False
     ok = bool(data.get("ok"))
     title = "Tracker updated" if ok else "Tracker update failed"
@@ -125,7 +128,9 @@ def _send_result(data: dict) -> bool:
         f"{escape(output)}</pre>",
         kicker=match.name,
     )
-    return _send_email(email, title, html, f"{title}\n\n{output}")
+    sent = _send_email(email, title, html, f"{title}\n\n{output}")
+    print(f"Update: result email sent to {email}." if sent else f"Update: result email to {email} failed.")
+    return sent
 
 
 def deliver_update_result() -> bool:
@@ -247,6 +252,7 @@ def process_update_request() -> None:
         name = (data.get("name") or "").strip()
         restart = False
         try:
+            print("Update: pulling.")
             restart = _pull(email, name)
         except Exception:
             logger.exception("Update failed")
@@ -257,6 +263,7 @@ def process_update_request() -> None:
             logger.exception("Could not remove inflight update")
         deliver_update_result()
         if restart:
+            print("Update: restarting.")
             _restart_process()
     finally:
         _LOCK.release()

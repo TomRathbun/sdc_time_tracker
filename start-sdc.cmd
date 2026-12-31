@@ -7,4 +7,6 @@ if defined SMTP_HOST (
 ) else (
     echo Mail: off
 )
+set SDC_RELOAD=0
+echo Reload: off
 uv run python run.py --no-ssl

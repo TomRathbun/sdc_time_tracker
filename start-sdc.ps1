@@ -33,7 +33,7 @@ function Start-Tracker {
         -WorkingDirectory $PSScriptRoot -PassThru -NoNewWindow
 }
 
-Write-Host "Tracker starting. A manager can email UPDATE."
+Write-Host "Tracker starting. Reload is off. A manager can email UPDATE."
 $failures = 0
 try {
     while ($true) {

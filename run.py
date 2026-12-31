@@ -23,11 +23,13 @@ if __name__ == "__main__":
     # Determine SSL mode: flag wins, otherwise auto-detect from certs
     use_ssl = args.ssl if args.ssl is not None else certs_exist
 
+    # Reload is off unless SDC_RELOAD=1. A pull must not kill the server mid-update.
+    reload = os.environ.get("SDC_RELOAD", "0") == "1"
     kwargs = {
         "app": "app.main:app",
         "host": "0.0.0.0",
         "port": 8888,
-        "reload": os.environ.get("SDC_RELOAD", "1") != "0",
+        "reload": reload,
     }
 
     if use_ssl:
@@ -40,5 +42,6 @@ if __name__ == "__main__":
         print("🔒 Starting HTTPS server on https://0.0.0.0:8888")
     else:
         print("🌐 Starting HTTP server on http://0.0.0.0:8888")
+    print("Reload: on" if reload else "Reload: off")
 
     uvicorn.run(**kwargs)
