@@ -387,18 +387,18 @@ def send_checkin_email(employee, checkin_time: datetime, checkout_time: datetime
                     images.append(("innovation_img", img_path))
                     
                     weapon_html = f"""
-                    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top:24px;background-color:#1e293b;border-radius:12px;border:1px solid #334155;overflow:hidden;">
+                    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#1e293b;border-radius:8px;border:1px solid #334155;">
                         <tr>
-                            <td>
-                                <img src="cid:innovation_img" width="100%" style="display:block;border-bottom:1px solid #334155;border-radius:12px 12px 0 0;" alt="{w['name']}">
+                            <td style="padding:0;">
+                                <img src="cid:innovation_img" width="240" height="96" alt="{w['name']}" style="display:block;width:100%;height:96px;object-fit:cover;border-radius:8px 8px 0 0;border:0;">
                             </td>
                         </tr>
                         <tr>
-                            <td style="padding:20px;">
-                                <div style="font-size:11px;font-weight:700;color:#60a5fa;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;">🚀 Innovation Spotlight</div>
-                                <div style="font-size:18px;font-weight:700;color:#ffffff;margin-bottom:8px;">{w['name']}</div>
-                                <div style="font-size:14px;color:#94a3b8;line-height:1.6;margin-bottom:16px;">{w['summary']}</div>
-                                <a href="{w['link']}" style="display:inline-block;font-size:14px;color:#60a5fa;text-decoration:none;font-weight:600;">Explore Technology &rarr;</a>
+                            <td style="padding:10px 12px 12px;">
+                                <div style="font-size:10px;font-weight:700;color:#60a5fa;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">Innovation Spotlight</div>
+                                <div style="font-size:14px;font-weight:700;color:#ffffff;line-height:1.3;margin-bottom:4px;">{w['name']}</div>
+                                <div style="font-size:12px;color:#94a3b8;line-height:1.4;margin-bottom:8px;">{w['summary']}</div>
+                                <a href="{w['link']}" style="font-size:12px;color:#60a5fa;text-decoration:none;font-weight:600;">Explore &rarr;</a>
                             </td>
                         </tr>
                     </table>"""
@@ -482,18 +482,34 @@ def send_checkin_email(employee, checkin_time: datetime, checkout_time: datetime
         done = format_duration(notice.get("week_done", 0))
         target = format_duration(notice.get("week_target", 40))
         week_html = f"""
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top:24px;background-color:#1e293b;border-radius:8px;border:1px solid #334155;">
-            <tr><td style="padding:16px;">
-                <div style="font-size:14px;font-weight:600;color:#e2e8f0;margin-bottom:10px;">This week</div>
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#1e293b;border-radius:8px;border:1px solid #334155;">
+            <tr><td style="padding:12px;">
+                <div style="font-size:14px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">This week</div>
                 <table width="100%" border="0" cellspacing="0" cellpadding="0">
                     <tr>{heads}</tr>
                     <tr>{cells}</tr>
                 </table>
-                <div style="margin-top:10px;font-size:13px;color:#94a3b8;">{done} of {target} so far</div>
+                <div style="margin-top:8px;font-size:12px;color:#94a3b8;">{done} of {target} so far</div>
             </td></tr>
         </table>"""
         week_text = "\nThis week: " + "  ".join(f"{d['label']} {d['hours']}" for d in week_days)
         week_text += f"\n{done} of {target} so far\n"
+
+    if week_html and weapon_html:
+        lower_html = f"""
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top:20px;">
+            <tr>
+                <td width="58%" valign="top">{week_html}</td>
+                <td width="12" style="font-size:0;line-height:0;">&nbsp;</td>
+                <td width="42%" valign="top">{weapon_html}</td>
+            </tr>
+        </table>"""
+    else:
+        lower_html = ""
+        if week_html:
+            lower_html += f'<div style="margin-top:20px;">{week_html}</div>'
+        if weapon_html:
+            lower_html += f'<div style="margin-top:20px;">{weapon_html}</div>'
 
     html = render_email(
         greeting,
@@ -507,9 +523,8 @@ def send_checkin_email(employee, checkin_time: datetime, checkout_time: datetime
             </tr>
         </table>
         {beod_html}
-        {week_html}
+        {lower_html}
         {leave_html}
-        {weapon_html}
         <p style="margin:24px 0 0;color:#94a3b8;">Have a productive and safe day.</p>
         """,
         kicker=today_str,
