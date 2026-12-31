@@ -961,25 +961,18 @@ def _pending_items(db: Session) -> tuple[list[dict], bool]:
     return items, more
 
 
-def _approval_selection(fresh: str):
-    """'all', a list of numbers, or None when this is not an approval reply."""
-    lines = []
-    for line in (fresh or "").splitlines():
-        raw = line.strip()
-        if not raw or re.match(r"^(sent from my |get outlook for )", raw, re.I):
-            continue
-        if re.match(r"(?i)^CODE\s*:", raw):
-            continue
-        lines.append(raw)
-    blob = " ".join(lines).strip()
-    if not blob:
+def _approval_line(raw: str):
+    """One typed line: 'all', a list of numbers, or None."""
+    text = re.sub(r"\s+", " ", (raw or "").strip())
+    if not text:
         return None
-    if re.fullmatch(r"(?i)(approve\s+)?all", blob):
+    if re.fullmatch(r"(?i)(approve\s+)?(all|yes|ok|okay|approved|all of them)", text):
         return "all"
-    if not re.fullmatch(r"[\d\s,\-]+", blob):
+    numbers_text = re.sub(r"(?i)^approve\s+", "", text).strip()
+    if not re.fullmatch(r"[\d\s,\-]+", numbers_text) or not re.search(r"\d", numbers_text):
         return None
     numbers = []
-    for match in re.finditer(r"(\d+)\s*-\s*(\d+)|(\d+)", blob):
+    for match in re.finditer(r"(\d+)\s*-\s*(\d+)|(\d+)", numbers_text):
         if match.group(3):
             numbers.append(int(match.group(3)))
             continue
@@ -993,7 +986,56 @@ def _approval_selection(fresh: str):
     for number in numbers:
         if number not in seen:
             seen.append(number)
-    return seen
+    return seen or None
+
+
+def _skip_approval_noise(raw: str) -> bool:
+    """Quoted instructions and the numbered list are not the manager's answer."""
+    if re.match(r"(?i)^(from|sent|to|cc|subject|date)\s*:", raw):
+        return True
+    if re.match(r"(?i)^(sent from my |get outlook for )", raw):
+        return True
+    if re.match(r"(?i)^on .+ wrote:?$", raw):
+        return True
+    if re.match(r"(?i)^code\s*:", raw):
+        return True
+    if re.match(r"^\d+\.\s+\S", raw):
+        return True
+    if re.search(r"(?i)reply all to approve|leave code unchanged|or reply with the numbers|confirmation can take|email approve again|pending approvals", raw):
+        return True
+    return False
+
+
+def _approval_selection(fresh: str):
+    """'all', a list of numbers, or None when this is not an approval reply.
+
+    Outlook keeps the old list in the reply. A line that is only ALL, yes,
+    or the numbers still counts, above or below that quote.
+    """
+    for line in (fresh or "").splitlines():
+        raw = line.strip().lstrip(">").strip()
+        if not raw or raw.startswith(">") or re.match(r"^_{5,}$", raw) or re.match(r"^-{5,}", raw):
+            continue
+        if _skip_approval_noise(raw):
+            continue
+        picked = _approval_line(raw)
+        if picked is not None:
+            return picked
+    return None
+
+
+def _open_approve_form(db: Session, employee: Employee):
+    return (
+        db.query(EmailForm)
+        .filter(
+            EmailForm.employee_id == employee.id,
+            EmailForm.kind == "approve",
+            EmailForm.used_at == None,  # noqa: E711
+            EmailForm.expires_at >= datetime.now(),
+        )
+        .order_by(EmailForm.id.desc())
+        .first()
+    )
 
 
 def _approve_item(db: Session, actor: Employee, item: dict) -> str:
@@ -1059,7 +1101,7 @@ def _finish_approve(db: Session, message, employee: Employee, form: EmailForm, b
     except json.JSONDecodeError:
         items = []
     by_number = {int(item["n"]): item for item in items if "n" in item}
-    picked = _approval_selection(_fresh_reply(body))
+    picked = _approval_selection(body)
     if picked is None:
         sent = _notify(
             employee,
@@ -1160,9 +1202,10 @@ def _send_approval_list(db: Session, employee: Employee, message) -> bool:
         "Pending approvals",
         "Approve",
         [
-            "Reply ALL to approve every item below.",
-            "Or reply with the numbers, such as 1, 3, 5 or 2-4.",
-            "Leave CODE unchanged. The confirmation can take up to 5 minutes.",
+            "Reply with ALL on its own line to approve every item below.",
+            "Or reply with only the numbers, such as 1, 3, 5 or 2-4.",
+            "Leave the CODE line in the mail. Do not send the word APPROVE again.",
+            "The confirmation can take up to 5 minutes.",
         ],
         f"CODE: {form.code}\n\n" + "\n".join(lines),
         message,
@@ -1239,22 +1282,11 @@ def process_email_menu(db: Session) -> int:
         if code and _punch_code(db, code):
             continue
         if employee.role == Role.manager:
-            picked_now = _approval_selection(fresh)
-            if picked_now is not None:
-                open_form = (
-                    db.query(EmailForm)
-                    .filter(
-                        EmailForm.employee_id == employee.id,
-                        EmailForm.kind == "approve",
-                        EmailForm.used_at == None,  # noqa: E711
-                        EmailForm.expires_at >= datetime.now(),
-                    )
-                    .order_by(EmailForm.id.desc())
-                    .first()
-                )
-                if open_form is not None and _handle_form(db, message, employee, open_form, {}):
-                    done += 1
-                    continue
+            picked_now = _approval_selection(message.body_text or "")
+            open_form = _open_approve_form(db, employee) if picked_now is not None else None
+            if open_form is not None and _handle_form(db, message, employee, open_form, {}):
+                done += 1
+                continue
         if employee.role == Role.customer:
             sent = _notify(
                 employee,
@@ -1269,6 +1301,11 @@ def process_email_menu(db: Session) -> int:
             continue
         picked = _choice(fresh, subject)
         if picked == "approve":
+            open_form = _open_approve_form(db, employee)
+            quoted = open_form is not None and open_form.code.lower() in (message.body_text or "").lower()
+            if quoted and _handle_form(db, message, employee, open_form, {}):
+                done += 1
+                continue
             if _send_approval_list(db, employee, message):
                 done += 1
             continue
