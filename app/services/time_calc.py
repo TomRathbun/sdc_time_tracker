@@ -726,6 +726,26 @@ def get_weekly_summary(
     }
 
 
+def _week_leave_mark(row) -> str:
+    """Short label for a PTO day on the check-in week line."""
+    raw = (row.get("leave_label") or "").lower()
+    hours = float(row.get("leave_hours") or 0)
+    target = float(row.get("target") or 0)
+    if raw.startswith("ns"):
+        name = "NS"
+    elif "covid" in raw:
+        name = "COVID"
+    elif "sick" in raw:
+        name = "Sick"
+    elif "holiday" in raw:
+        name = "Hol"
+    else:
+        name = "PTO"
+    if target and 0 < hours < target - 0.05:
+        return f"{name} {format_duration(hours)}"
+    return name
+
+
 def checkin_notice(db: Session, employee, checkin_time: datetime) -> dict:
     """Facts for the check-in email: BEOD leave time, reminder time, week so far."""
     today = checkin_time.date()
@@ -752,10 +772,11 @@ def checkin_notice(db: Session, employee, checkin_time: datetime) -> dict:
         future = day > today
         if not future:
             done += float(row["effective"] or 0)
-        if future:
+        worked = float(row["worked"] or 0)
+        if row.get("leave_label") and (future or worked < 0.05):
+            shown = _week_leave_mark(row)
+        elif future:
             shown = "—"
-        elif row.get("leave_label") and float(row["worked"] or 0) < 0.05:
-            shown = "off"
         elif row.get("off") and float(row["effective"] or 0) < 0.05:
             shown = "off"
         elif day == today and float(row["effective"] or 0) < 0.05:
