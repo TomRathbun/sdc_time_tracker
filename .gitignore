@@ -27,3 +27,5 @@ dev_emails/
 go_live_pins.txt
 smtp.local.ps1
 smtp.local.cmd
+update.request
+update.result

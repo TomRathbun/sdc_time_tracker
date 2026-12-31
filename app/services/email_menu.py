@@ -44,6 +44,7 @@ _OFFSITE_WORDS = {"offsite", "off site", "remote", "remote site", "2"}
 _PTO_WORDS = {"pto", "leave", "vacation", "sick", "3"}
 _SERVICE_WORDS = {"service", "national service", "ns"}
 _PROGRESS_WORDS = {"progress", "my week", "my progress", "my hours"}
+_UPDATE_WORDS = {"update", "git pull", "upgrade"}
 _TIMELINE_WORDS = {"timeline", "status", "4"}
 _EOD_WORDS = {"eod", "daily", "end of day", "5"}
 _WEEKLY_WORDS = {"weekly", "week", "6"}
@@ -83,6 +84,8 @@ def _clean_choice(fresh: str, subject: str) -> str:
 
 def _choice(fresh: str, subject: str) -> str:
     key = _clean_choice(fresh, subject)
+    if key in _UPDATE_WORDS or key.startswith("update") or key.startswith("upgrade"):
+        return "update"
     if key in ("progress last", "last progress", "my week last"):
         return "progress_last"
     if key in _PROGRESS_WORDS or key.startswith("progress"):
@@ -232,6 +235,9 @@ def _menu_text(employee: Employee, unknown: bool) -> tuple[str, str]:
             "",
             "APPROVE",
             "A numbered list of time, BEOD, and leave waiting for approval.",
+            "",
+            "UPDATE",
+            "Pull the latest tracker code onto this computer and restart it. You get an email when it finishes.",
         ])
     lines.extend(["", "MENU", "Show this list again."])
     return "What do you want to do?", "\n".join(lines)
@@ -1268,6 +1274,39 @@ def process_email_menu(db: Session) -> int:
             continue
         if picked in ("progress", "progress_last"):
             if _send_progress(db, employee, message, last=picked == "progress_last"):
+                _mark_answered(db, message)
+                done += 1
+            continue
+        if picked == "update":
+            if employee.role != Role.manager:
+                sent = _notify(
+                    employee,
+                    "Only a manager can update the tracker",
+                    "Reply PHONE, AFTER, OFFSITE, PTO, or PROGRESS.",
+                    reply_message_id=message.message_id or "",
+                    reply_subject=subject,
+                )
+            else:
+                from app.services.remote_update import request_remote_update
+                error = request_remote_update(employee)
+                if error:
+                    sent = _notify(
+                        employee, "Update was not started", error,
+                        reply_message_id=message.message_id or "",
+                        reply_subject=subject,
+                    )
+                else:
+                    sent = _notify(
+                        employee,
+                        "Update requested",
+                        "The computer will pull within a minute or two. "
+                        "If there is something new, the site drops for about a minute and then comes back. "
+                        "If it is already current, it stays up. You will get another email either way. "
+                        "This works only when the tracker was started with start-sdc.ps1.",
+                        reply_message_id=message.message_id or "",
+                        reply_subject=subject,
+                    )
+            if sent:
                 _mark_answered(db, message)
                 done += 1
             continue

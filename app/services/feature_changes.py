@@ -20,6 +20,18 @@ AUDIENCES = ("employee", "supervisor", "manager", "customer")
 # Newest user-facing behavior. Slug is stable so a restart does not add a second row.
 FEATURE_CATALOG = (
     {
+        "slug": "email-update",
+        "title": "Update the tracker by email",
+        "added_on": date(2026, 12, 31),
+        "audience": "manager",
+        "summary": (
+            "A manager can email hello and reply UPDATE. "
+            "The computer pulls the latest code and restarts if something changed. "
+            "The site drops for about a minute. A second email says whether it worked. "
+            "The tracker must have been started with start-sdc.ps1."
+        ),
+    },
+    {
         "slug": "email-week-progress",
         "title": "Your week by email",
         "added_on": date(2026, 12, 31),

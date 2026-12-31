@@ -277,13 +277,16 @@ Then use `https://<ip>:8888` and accept the self-signed warning. For HTTP kiosk 
 
 ### Updates later
 
+A manager can email hello and reply **UPDATE**. The computer pulls and, if the code changed, restarts. This works only when the tracker was started with `start-sdc.ps1`. The first time, restart that script by hand so the watcher is running. After that, the email is enough.
+
+From the project directory, the same thing by hand:
+
 ```bash
-cd <project-dir>
 git pull
 uv sync
 ```
 
-Restart the process (Ctrl+C and start again, or `sudo systemctl restart sdc-time-tracker` on RHEL).
+Restart the process (Ctrl+C and start `start-sdc.ps1` again, or `sudo systemctl restart sdc-time-tracker` on RHEL).
 
 If `git pull` reports local changes you did not mean to keep, do not force-reset until you know you will not lose `sdc_time.db` (the database is gitignored, so it stays).
 
