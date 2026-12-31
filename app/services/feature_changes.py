@@ -20,6 +20,17 @@ AUDIENCES = ("employee", "supervisor", "manager", "customer")
 # Newest user-facing behavior. Slug is stable so a restart does not add a second row.
 FEATURE_CATALOG = (
     {
+        "slug": "email-week-progress",
+        "title": "Your week by email",
+        "added_on": date(2026, 12, 31),
+        "audience": "employee,manager",
+        "summary": (
+            "Email hello and reply PROGRESS to see your own hours for this week. "
+            "PTO still ahead shows on its day. PROGRESS LAST sends the previous week. "
+            "WEEKLY is still the manager team report."
+        ),
+    },
+    {
         "slug": "national-service",
         "title": "National service",
         "added_on": date(2026, 12, 30),

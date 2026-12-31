@@ -43,6 +43,7 @@ _AFTER_WORDS = {"after", "after hours", "afterhours", "after hour"}
 _OFFSITE_WORDS = {"offsite", "off site", "remote", "remote site", "2"}
 _PTO_WORDS = {"pto", "leave", "vacation", "sick", "3"}
 _SERVICE_WORDS = {"service", "national service", "ns"}
+_PROGRESS_WORDS = {"progress", "my week", "my progress", "my hours"}
 _TIMELINE_WORDS = {"timeline", "status", "4"}
 _EOD_WORDS = {"eod", "daily", "end of day", "5"}
 _WEEKLY_WORDS = {"weekly", "week", "6"}
@@ -82,6 +83,10 @@ def _clean_choice(fresh: str, subject: str) -> str:
 
 def _choice(fresh: str, subject: str) -> str:
     key = _clean_choice(fresh, subject)
+    if key in ("progress last", "last progress", "my week last"):
+        return "progress_last"
+    if key in _PROGRESS_WORDS or key.startswith("progress"):
+        return "progress"
     if key in ("weekly last", "last week", "week last"):
         return "weekly_last"
     if key in _WEEKLY_WORDS or key.startswith("weekly"):
@@ -203,6 +208,9 @@ def _menu_text(employee: Employee, unknown: bool) -> tuple[str, str]:
         "",
         "PTO",
         "Request leave. Full day, or part of a day.",
+        "",
+        "PROGRESS",
+        "Your hours this week, including PTO still ahead. PROGRESS LAST is the previous week.",
     ]
     if work_week_of(employee) == "emirati":
         lines.extend([
@@ -719,11 +727,80 @@ def _finish_service(db, message, employee, form, fields) -> bool:
     )
 
 
+def _send_progress(db: Session, employee: Employee, message, last: bool = False) -> bool:
+    """The employee's own week. Not the manager team report."""
+    from app.services.time_calc import format_duration, week_progress, week_start_for
+
+    today = date.today()
+    start = week_start_for(today, work_week_of(employee))
+    if last:
+        start = start - timedelta(days=7)
+    progress = week_progress(db, employee, today, start)
+    title = "Last week" if last else "This week"
+    span = f"{progress['week_start'].strftime('%d %b')} – {progress['week_end'].strftime('%d %b %Y')}"
+    heads = ""
+    cells = ""
+    lines = []
+    for day in progress["week_days"]:
+        color = "#f8fafc" if day.get("today") else "#cbd5e1"
+        weight = "700" if day.get("today") else "500"
+        mark = " · today" if day.get("today") else ""
+        heads += (
+            f'<td style="padding:6px 4px;text-align:center;font-size:11px;'
+            f'letter-spacing:0.08em;text-transform:uppercase;color:#94a3b8;">{escape(day["label"])}</td>'
+        )
+        cells += (
+            f'<td style="padding:4px;text-align:center;font-size:14px;font-weight:{weight};color:{color};">'
+            f'{escape(day["hours"])}</td>'
+        )
+        lines.append(f"{day['label']} {day['date']}  {day['hours']}{mark}")
+    done = format_duration(progress["week_done"])
+    target = format_duration(progress["week_target"])
+    note = ""
+    if last:
+        summary = f"{done} of {target}."
+    else:
+        left = format_duration(progress["week_left"])
+        summary = f"{done} of {target} so far. {left} left."
+        note = " PTO still ahead is shown on its day and is not in the total yet."
+    html = render_email(
+        title,
+        f"""
+        <p style="margin:0 0 12px;color:#94a3b8;">{escape(span)}</p>
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#1e293b;border-radius:8px;border:1px solid #334155;">
+            <tr><td style="padding:16px;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                    <tr>{heads}</tr>
+                    <tr>{cells}</tr>
+                </table>
+                <div style="margin-top:10px;font-size:13px;color:#94a3b8;">{escape(summary + note)}</div>
+            </td></tr>
+        </table>
+        """,
+        kicker=employee.name,
+    )
+    text = f"{title}\n{span}\n\n" + "\n".join(lines) + f"\n\n{summary}{note}"
+    message_id = (message.message_id or "").strip()
+    if message_id and not message_id.startswith("<"):
+        message_id = f"<{message_id.strip('<>')}>"
+    subject = (message.subject or title).strip()
+    if subject and not subject.lower().startswith("re:"):
+        subject = f"Re: {subject}"
+    return _send_email(
+        (employee.email or "").strip(), subject, html, text, in_reply_to=message_id,
+    )
+
+
 def _send_report(db, employee, kind: str, message) -> bool:
     if employee.role != Role.manager:
-        hint = "Reply PHONE, AFTER, OFFSITE, or PTO."
+        if kind in ("weekly", "weekly_last"):
+            sent = _send_progress(db, employee, message, last=kind == "weekly_last")
+            if sent:
+                _mark_answered(db, message)
+            return sent
+        hint = "Reply PHONE, AFTER, OFFSITE, PTO, or PROGRESS."
         if work_week_of(employee) == "emirati":
-            hint = "Reply PHONE, AFTER, OFFSITE, PTO, or SERVICE."
+            hint = "Reply PHONE, AFTER, OFFSITE, PTO, SERVICE, or PROGRESS."
         sent = _notify(
             employee,
             "That report is for a manager",
@@ -1187,6 +1264,11 @@ def process_email_menu(db: Session) -> int:
         picked = _choice(fresh, subject)
         if picked == "approve":
             if _send_approval_list(db, employee, message):
+                done += 1
+            continue
+        if picked in ("progress", "progress_last"):
+            if _send_progress(db, employee, message, last=picked == "progress_last"):
+                _mark_answered(db, message)
                 done += 1
             continue
         if picked == "service" and work_week_of(employee) != "emirati":

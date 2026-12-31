@@ -746,24 +746,9 @@ def _week_leave_mark(row) -> str:
     return name
 
 
-def checkin_notice(db: Session, employee, checkin_time: datetime) -> dict:
-    """Facts for the check-in email: BEOD leave time, reminder time, week so far."""
-    today = checkin_time.date()
-    required = friday_required_hours(db, employee.id, today)
-    standard = checkin_time + timedelta(hours=required)
-    usual = False
-    credit = 0.0
-    if beod_offered_on(today):
-        if getattr(employee, "beod_pref_known", False) and employee.beod_pref_claim:
-            usual = True
-            credit = float(employee.beod_pref_hours or BEOD_CREDIT_HOURS)
-        else:
-            credit = BEOD_CREDIT_HOURS
-    beod_at = None
-    if credit > 0 and required - credit >= BEOD_MINIMUM_HOURS:
-        beod_at = checkin_time + timedelta(hours=round(required - credit, 2))
-    leave_at = beod_at if usual and beod_at else standard
-    start = week_start_for(today, work_week_of(employee))
+def week_progress(db: Session, employee, today: date, week_start: date | None = None) -> dict:
+    """One line per day for emails. Future leave shows as PTO, not a dash."""
+    start = week_start or week_start_for(today, work_week_of(employee))
     week = get_weekly_summary(db, employee.id, start)
     days = []
     done = 0.0
@@ -785,15 +770,46 @@ def checkin_notice(db: Session, employee, checkin_time: datetime) -> dict:
             shown = format_duration(row["effective"])
         days.append({
             "label": day.strftime("%a"),
+            "date": day.strftime("%d %b"),
             "hours": shown,
             "today": day == today,
         })
+    target = float(week["total_target"] or 0)
+    done = round(done, 2)
+    return {
+        "week_days": days,
+        "week_done": done,
+        "week_target": target,
+        "week_left": round(max(0.0, target - done), 2),
+        "week_start": start,
+        "week_end": start + timedelta(days=6),
+    }
+
+
+def checkin_notice(db: Session, employee, checkin_time: datetime) -> dict:
+    """Facts for the check-in email: BEOD leave time, reminder time, week so far."""
+    today = checkin_time.date()
+    required = friday_required_hours(db, employee.id, today)
+    standard = checkin_time + timedelta(hours=required)
+    usual = False
+    credit = 0.0
+    if beod_offered_on(today):
+        if getattr(employee, "beod_pref_known", False) and employee.beod_pref_claim:
+            usual = True
+            credit = float(employee.beod_pref_hours or BEOD_CREDIT_HOURS)
+        else:
+            credit = BEOD_CREDIT_HOURS
+    beod_at = None
+    if credit > 0 and required - credit >= BEOD_MINIMUM_HOURS:
+        beod_at = checkin_time + timedelta(hours=round(required - credit, 2))
+    leave_at = beod_at if usual and beod_at else standard
+    progress = week_progress(db, employee, today)
     return {
         "beod_at": beod_at,
         "beod_label": format_beod_length(credit) if beod_at else "",
         "beod_usual": usual,
         "reminder_at": leave_at - timedelta(minutes=15),
-        "week_days": days,
-        "week_done": round(done, 2),
-        "week_target": week["total_target"],
+        "week_days": progress["week_days"],
+        "week_done": progress["week_done"],
+        "week_target": progress["week_target"],
     }
