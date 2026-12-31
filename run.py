@@ -27,7 +27,7 @@ if __name__ == "__main__":
         "app": "app.main:app",
         "host": "0.0.0.0",
         "port": 8888,
-        "reload": True,
+        "reload": os.environ.get("SDC_RELOAD", "1") != "0",
     }
 
     if use_ssl:

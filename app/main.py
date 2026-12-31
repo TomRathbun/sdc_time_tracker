@@ -116,8 +116,8 @@ async def startup():
         gained = recalc_beod_floor(db)
         if gained:
             print(f"BEOD floor is 5h. Credit added on {gained} earlier day(s).")
-        from app.services.remote_update import deliver_update_result
-        deliver_update_result()
+        from app.services.remote_update import process_update_request
+        process_update_request()
     finally:
         db.close()
 

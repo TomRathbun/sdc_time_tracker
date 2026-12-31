@@ -238,8 +238,8 @@ def _scheduler_loop():
         except Exception as e:
             logger.error(f"Missed-entry reminder error: {e}")
         try:
-            from app.services.remote_update import deliver_update_result
-            deliver_update_result()
+            from app.services.remote_update import process_update_request
+            process_update_request()
         except Exception as e:
             logger.error(f"Update result email error: {e}")
         time.sleep(60)

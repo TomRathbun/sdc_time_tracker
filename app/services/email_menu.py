@@ -1336,10 +1336,9 @@ def process_email_menu(db: Session) -> int:
                     sent = _notify(
                         employee,
                         "Update requested",
-                        "The computer will pull within a minute or two. "
-                        "If there is something new, the site drops for about a minute and then comes back. "
-                        "If it is already current, it stays up. You will get another email either way. "
-                        "This works only when the tracker was started with start-sdc.ps1.",
+                        "The computer will pull within a minute. "
+                        "You get a second email when it finishes, including when nothing was new. "
+                        "If there is something new, the site drops for about a minute and then comes back.",
                         reply_message_id=message.message_id or "",
                         reply_subject=subject,
                     )

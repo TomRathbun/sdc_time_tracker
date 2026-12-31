@@ -26,9 +26,8 @@ FEATURE_CATALOG = (
         "audience": "manager",
         "summary": (
             "A manager can email hello and reply UPDATE. "
-            "The computer pulls the latest code and restarts if something changed. "
-            "The site drops for about a minute. A second email says whether it worked. "
-            "The tracker must have been started with start-sdc.ps1."
+            "The tracker pulls the latest code and emails when it finishes. "
+            "If something changed, the site drops for about a minute and then comes back."
         ),
     },
     {

@@ -29,3 +29,7 @@ smtp.local.ps1
 smtp.local.cmd
 update.request
 update.result
+update.inflight
+update.watcher
+update.restart
+update.stop
